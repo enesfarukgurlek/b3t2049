@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2 Kupon Analiz Botu (v5 - Saglam + Firsat & Alt/Ust + Dinamik Kota)
-Ozellikler:
-- 2 Ayri Kupon (Bugunluk 3 Saglam + 3 Firsat = 6 benzersiz mac; yarin 4+4 yapmak icin
-  sadece SAFE_COUPON_SIZE ve VALUE_COUPON_SIZE degerlerini 4 yapman yeterli):
-    1) SAGLAM KUPON (Oran 1.20 - 1.58): 3.5 Alt, 1.5 Ust, 1X/X2 Cifte Sans, guclu MS 1/2.
-       Celiski korumali (sezon ortalamasiyla son 5 formu kopuk takimlari almaz).
-    2) FIRSAT KUPONU (Oran 1.62 - 2.55): KG Var, KG Yok, 2.5 Ust, 2.5 Alt, degerli MS 1/2
-       ve yuksek oranli Cifte Sans. Hem gollu hem dusuk gol beklentili maclari kapsar.
-- Her kartta `3.5 Alt` olasiligi ve gercek piyasa orani (`odd_under35`) eklenir.
-- Dinamik API Kota Koruyucu: `x-ratelimit-requests-remaining` basligini canli izler.
-  Kalan hak azsa (or. %40 kullanilmis ~60 hak) kendini otomatik olcekler, kotayi asla patlatmaz.
-- Otomatik Dunun Karnesi: Yeni gunde sadece 1 API istegiyle onceki gunun sonuclarini
-  `data/gecmis-karne.json` dosyasina isler.
+KUPON-2049 // Gunluk 2 Kupon Analiz Botu (v6 - 429 Hiz Limiti Cozumu + Canli Iddaa/Nesine Oranlari)
+Duzeltmeler:
+- API-Football Ucretsiz Plan Dakika Limiti (10 istek/dk) Korumasi:
+  Eski kod 0.18 sn arayla istek attigi icin 10. istekten sonra `429 Too Many Requests` aliyordu.
+  Artik kayan pencere (sliding window: 62 saniyede en fazla 9 istek) + otomatik 429 yeniden deneme var.
+- Canli Yasal Iddaa / Nesine Oran Cekici (0 API-Football kredisi!):
+  GitHub sunucusundan HTTP 200 donen `iddaa.com` ve `nesine.com` resmi bultenlerini ceker,
+  takim adi + mac saati ile birebir eslestirip gercek yasal oranlari kullanir.
+  Eger bir mac Iddaa bulteninde eslesmezse API-Football /odds + yasal marj kalibrasyonuna (x0.91) duser.
+- 2 Ayri Kupon (3 Saglam + 3 Firsat = 6 benzersiz mac; yarin 4+4 icin asagidaki iki sayiyi 4 yap).
 """
 
 import os
+import re
 import sys
 import json
 import math
 import time
 import hashlib
 import statistics
-from collections import defaultdict
+import unicodedata
+from difflib import SequenceMatcher
+from collections import defaultdict, deque
 from datetime import datetime, timezone, timedelta
 import requests
 
@@ -37,20 +37,17 @@ VALUE_COUPON_SIZE = 3
 
 # Genisletilmis 47 Liglik Kaliteli Havuz (Hem gollu hem kapali/dusuk skorlu ligler)
 PRIORITY_LEAGUES = {
-    # Turkiye & UEFA Kupalari
     203: 100,  # Turkiye Super Lig
     204: 88,   # Turkiye 1. Lig
     206: 90,   # Turkiye Kupasi
     2: 99,     # UEFA Champions League
     3: 98,     # UEFA Europa League
     848: 96,   # UEFA Conference League
-    # 5 Buyuk Lig
     39: 96,    # Premier League
     140: 96,   # La Liga
     135: 96,   # Serie A
     78: 96,    # Bundesliga
     61: 94,    # Ligue 1
-    # Diger Guclu Avrupa 1. Ligleri
     88: 92,    # Eredivisie
     94: 90,    # Liga Portugal
     144: 90,   # Belgian Pro League
@@ -62,28 +59,25 @@ PRIORITY_LEAGUES = {
     113: 85,   # Swedish Allsvenskan
     106: 84,   # Polish Ekstraklasa
     345: 84,   # Czech First League
-    197: 85,   # Super League Greece (Dusuk skorlu / 3.5 Alt guclu)
+    197: 85,   # Super League Greece
     210: 83,   # Croatia HNL
     283: 82,   # Romania Liga I
     286: 82,   # Serbia Super Liga
-    # Kaliteli 2. Ligler (Hem gollu hem kapali ligler dengeli)
     40: 89,    # England Championship
     41: 84,    # England League One
-    79: 89,    # Germany 2. Bundesliga (Gollu)
-    136: 87,   # Italy Serie B (Dusuk skorlu / 2.5 Alt & 3.5 Alt)
-    141: 87,   # Spain La Liga 2 (Dusuk skorlu / 2.5 Alt & 3.5 Alt)
-    62: 86,    # France Ligue 2 (Dusuk skorlu)
-    89: 87,    # Netherlands Eerste Divisie (Gollu)
-    # Ulusal Kupalar
+    79: 89,    # Germany 2. Bundesliga
+    136: 87,   # Italy Serie B
+    141: 87,   # Spain La Liga 2
+    62: 86,    # France Ligue 2
+    89: 87,    # Netherlands Eerste Divisie
     45: 88,    # FA Cup
     48: 86,    # EFL Cup
     143: 87,   # Copa del Rey
     137: 87,   # Coppa Italia
     81: 88,    # DFB Pokal
     66: 85,    # Coupe de France
-    # Amerika & Asya-Pasifik
     71: 86,    # Brasileirao Serie A
-    128: 87,   # Argentina Liga Profesional (Dusuk skorlu / Alt guclu)
+    128: 87,   # Argentina Liga Profesional
     253: 86,   # USA MLS
     262: 85,   # Mexico Liga MX
     188: 86,   # Australia A-League
@@ -92,20 +86,17 @@ PRIORITY_LEAGUES = {
     13: 88,    # Copa Libertadores
 }
 
-# Guvenilir buyuk bahis sirketleri (API-Football Bookmaker ID)
 PREFERRED_BOOKMAKERS = {8, 4, 6, 11, 1, 2, 3, 16, 32}
 
 # Tarama ve Oran Sinirlari
-DEFAULT_MAX_CANDIDATES = 44    # Tam 100 kotada en fazla 44 mac taranir (~68 toplam istek)
-MAX_PER_LEAGUE_SCAN = 3        # Her ligden en fazla 3 aday (genis cesitlilik)
-DEFAULT_MAX_ODDS_CHECK = 14    # Tam kotada en fazla 14 finalist icin gercek oran cekilir
-MAX_PER_LEAGUE_PICK = 2        # Toplam 2 kuponda ayni ligden en fazla 2 mac
+DEFAULT_MAX_CANDIDATES = 40    # Tam 100 kotada en fazla 40 mac taranir (~5 dk toplam sure)
+MAX_PER_LEAGUE_SCAN = 3
+DEFAULT_MAX_ODDS_CHECK = 14
+MAX_PER_LEAGUE_PICK = 2
 
-# Turkiye Yasal Bahis (Iddaa / Nesine / Bilyoner / Misli) Marj Kalibrasyonu
-# API-Football yalnizca yabanci sirketleri (~%5 marj) verir; Turkiye yasal bahis (~%13-14 marj)
-# oranlari yabanci piyasaya gore ortalama %9 daha dusuktur.
-IDDAA_GLOBAL_MULTIPLIER = 0.91   # Global piyasa oranindan yasal Iddaa karsiligi
-IDDAA_MODEL_PAYOUT = 0.86        # Model yedek orani icin yasal Iddaa geri odeme carpani
+# Yasal Bahis (Iddaa) Marj Kalibrasyonu (sadece canli Iddaa'da eslesmeyen maclarin yedegi)
+IDDAA_GLOBAL_MULTIPLIER = 0.91
+IDDAA_MODEL_PAYOUT = 0.86
 
 # Saglam Kupon Oran Bandi (Yasal Iddaa olceginde)
 SAFE_MIN_ODDS = 1.12
@@ -119,7 +110,11 @@ VALUE_MAX_ODDS = 2.40
 VALUE_SWEET_MIN = 1.58
 VALUE_SWEET_MAX = 2.10
 
-# Canli API Kota Izleyici
+# API-Football Kayan Pencere Hiz Limiti (10 istek/dakika -> guvenli 9 istek / 63 sn)
+MAX_REQ_PER_WINDOW = 9
+RATE_WINDOW_SEC = 63.0
+_API_REQ_TIMESTAMPS = deque()
+
 API_QUOTA = {
     "remaining": None,
     "limit": 100,
@@ -159,76 +154,425 @@ def already_refreshed_this_morning(out_path, today_iso):
     return False
 
 
-def api_get(endpoint, params, api_key):
+def _wait_for_rate_slot():
+    """API-Football ucretsiz planin 10 istek/dk sinirina takilmamak icin otomatik bekler."""
+    now = time.monotonic()
+    while _API_REQ_TIMESTAMPS and (now - _API_REQ_TIMESTAMPS[0]) >= RATE_WINDOW_SEC:
+        _API_REQ_TIMESTAMPS.popleft()
+    if len(_API_REQ_TIMESTAMPS) >= MAX_REQ_PER_WINDOW:
+        wait_s = RATE_WINDOW_SEC - (now - _API_REQ_TIMESTAMPS[0]) + 0.5
+        if wait_s > 0:
+            print(f"[HIZ LIMITI] Dakikalik API limitini korumak icin {wait_s:.1f} sn bekleniyor...")
+            time.sleep(wait_s)
+        now = time.monotonic()
+        while _API_REQ_TIMESTAMPS and (now - _API_REQ_TIMESTAMPS[0]) >= RATE_WINDOW_SEC:
+            _API_REQ_TIMESTAMPS.popleft()
+    _API_REQ_TIMESTAMPS.append(time.monotonic())
+
+
+def api_get(endpoint, params, api_key, retries=1):
     headers = {"x-apisports-key": api_key}
     url = f"{API_BASE}{endpoint}"
-    try:
-        resp = requests.get(url, headers=headers, params=params, timeout=20)
-        rem_hdr = resp.headers.get("x-ratelimit-requests-remaining") or resp.headers.get("X-RateLimit-Requests-Remaining")
-        lim_hdr = resp.headers.get("x-ratelimit-requests-limit") or resp.headers.get("X-RateLimit-Requests-Limit")
-        if rem_hdr is not None:
-            try:
-                API_QUOTA["remaining"] = int(rem_hdr)
-            except ValueError:
-                pass
-        if lim_hdr is not None:
-            try:
-                API_QUOTA["limit"] = int(lim_hdr)
-            except ValueError:
-                pass
-        API_QUOTA["used_this_run"] += 1
 
-        resp.raise_for_status()
-        data = resp.json()
-        errors = data.get("errors")
-        if errors and (isinstance(errors, dict) and len(errors) > 0 or isinstance(errors, list) and len(errors) > 0):
-            print(f"[API UYARI] {endpoint} -> {errors}", file=sys.stderr)
+    for attempt in range(retries + 1):
+        _wait_for_rate_slot()
+        try:
+            resp = requests.get(url, headers=headers, params=params, timeout=20)
+            rem_hdr = resp.headers.get("x-ratelimit-requests-remaining") or resp.headers.get("X-RateLimit-Requests-Remaining")
+            lim_hdr = resp.headers.get("x-ratelimit-requests-limit") or resp.headers.get("X-RateLimit-Requests-Limit")
+            if rem_hdr is not None:
+                try:
+                    API_QUOTA["remaining"] = int(rem_hdr)
+                except ValueError:
+                    pass
+            if lim_hdr is not None:
+                try:
+                    API_QUOTA["limit"] = int(lim_hdr)
+                except ValueError:
+                    pass
+
+            if resp.status_code == 429:
+                if attempt < retries:
+                    print(f"[429 BEKLEME] {endpoint} dakika limitine takildi, 63 sn bekleyip tekrar deneniyor...")
+                    _API_REQ_TIMESTAMPS.clear()
+                    time.sleep(63.0)
+                    continue
+                print(f"[API HATA] {endpoint} -> 429 Too Many Requests (tekrar denemede de limit dolu)", file=sys.stderr)
+                return []
+
+            API_QUOTA["used_this_run"] += 1
+            resp.raise_for_status()
+            data = resp.json()
+            errors = data.get("errors")
+            if errors and (isinstance(errors, dict) and len(errors) > 0 or isinstance(errors, list) and len(errors) > 0):
+                err_txt = str(errors).lower()
+                if "rate limit" in err_txt and attempt < retries:
+                    print(f"[429 BEKLEME] API rateLimit uyarisi, 63 sn bekleniyor...")
+                    _API_REQ_TIMESTAMPS.clear()
+                    time.sleep(63.0)
+                    continue
+                print(f"[API UYARI] {endpoint} -> {errors}", file=sys.stderr)
+                return []
+            return data.get("response", [])
+        except Exception as e:
+            print(f"[API HATA] {endpoint} -> {e}", file=sys.stderr)
             return []
-        return data.get("response", [])
-    except Exception as e:
-        print(f"[API HATA] {endpoint} -> {e}", file=sys.stderr)
-        return []
+    return []
 
 
-def compute_dynamic_budget(remaining_after_fixtures):
+# =============================================================================
+# CANLI YASAL IDDAA / NESINE ORAN MOTORU (0 API-FOOTBALL KREDISI!)
+# =============================================================================
+_TR_MAP = str.maketrans({
+    "ç": "c", "Ç": "c", "ğ": "g", "Ğ": "g", "ı": "i", "İ": "i",
+    "ö": "o", "Ö": "o", "ş": "s", "Ş": "s", "ü": "u", "Ü": "u",
+})
+_NOISE_WORDS = {
+    "fc", "fk", "sk", "sc", "ac", "cf", "cd", "ud", "rc", "sv", "tsv", "vfb",
+    "as", "ss", "us", "afc", "bk", "if", "ik", "club", "clube", "sport",
+    "spor", "futbol", "football", "calcio", "de", "del", "la", "el", "los", "las",
+}
+
+
+def normalize_team_name(name):
+    if not name:
+        return ""
+    s = str(name).translate(_TR_MAP)
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode("ascii").lower()
+    s = re.sub(r"[^a-z0-9\s]", " ", s)
+    tokens = [t for t in s.split() if t and t not in _NOISE_WORDS]
+    if not tokens:
+        tokens = s.split()
+    return " ".join(tokens)
+
+
+def team_similarity(name_a, name_b):
+    na = normalize_team_name(name_a)
+    nb = normalize_team_name(name_b)
+    if not na or not nb:
+        return 0.0
+    if na == nb:
+        return 1.0
+    if na in nb or nb in na:
+        return 0.88
+    ta = set(na.split())
+    tb = set(nb.split())
+    if ta and tb:
+        overlap = len(ta & tb) / max(len(ta), len(tb))
+        if overlap >= 0.5:
+            return max(0.76, overlap)
+    return SequenceMatcher(None, na, nb).ratio()
+
+
+def _parse_iddaa_events(events):
+    """sportsbookv2.iddaa.com events listesini standart market sozlugune cevirir."""
+    parsed = []
+    logged_sample = False
+
+    for ev in events:
+        if not isinstance(ev, dict):
+            continue
+        hn = ev.get("hn") or ev.get("homeTeam") or ""
+        an = ev.get("an") or ev.get("awayTeam") or ""
+        if not hn or not an:
+            continue
+        ts = ev.get("d") or ev.get("date") or 0
+        try:
+            ts = int(ts)
+            if ts > 10**12:  # milisaniye ise saniyeye cevir
+                ts = ts // 1000
+        except Exception:
+            ts = 0
+
+        markets_raw = ev.get("m") or ev.get("markets") or []
+        if not logged_sample and markets_raw:
+            sample_m = []
+            for m in markets_raw[:12]:
+                outs = [(o.get("no"), o.get("n"), o.get("odd") or o.get("o")) for o in (m.get("o") or [])[:4]]
+                sample_m.append({"t": m.get("t"), "st": m.get("st"), "sov": m.get("sov"), "o": outs})
+            print(f"[IDDAA ORNEK] {hn} - {an} | {json.dumps(sample_m, ensure_ascii=False)[:420]}")
+            logged_sample = True
+
+        odds = {}
+        for m in markets_raw:
+            if not isinstance(m, dict):
+                continue
+            mt = m.get("t")
+            sov = str(m.get("sov") or "").replace(",", ".").strip()
+            outs = m.get("o") or []
+            if not outs:
+                continue
+
+            # Yardimci: cikti ismine veya sirasina gore oran al
+            by_name = {}
+            by_no = {}
+            ordered_odds = []
+            for idx_o, o in enumerate(outs, 1):
+                ov = safe_float(o.get("odd") if o.get("odd") is not None else o.get("o"), 0.0)
+                if ov < 1.01 or ov > 35.0:
+                    continue
+                oname = str(o.get("n") or "").strip().lower()
+                ono = o.get("no") if o.get("no") is not None else idx_o
+                if oname:
+                    by_name[oname] = ov
+                by_no[str(ono)] = ov
+                ordered_odds.append((oname, ov))
+
+            # 1) Mac Sonucu (t == 1)
+            if mt == 1 and len(ordered_odds) == 3:
+                o1 = by_name.get("1") or by_no.get("1") or ordered_odds[0][1]
+                ox = by_name.get("0") or by_name.get("x") or by_no.get("2") or ordered_odds[1][1]
+                o2 = by_name.get("2") or by_no.get("3") or ordered_odds[2][1]
+                if o1 and ox and o2:
+                    odds["ms1"], odds["msx"], odds["ms2"] = round(o1, 2), round(ox, 2), round(o2, 2)
+
+            # 2) Cifte Sans (t == 2 veya cikti isimlerinde 1-0 / 0-2)
+            elif (mt == 2 or ("1-0" in by_name and "0-2" in by_name)) and len(ordered_odds) == 3:
+                o1x = by_name.get("1-0") or by_name.get("1x") or by_no.get("1") or ordered_odds[0][1]
+                ox2 = by_name.get("0-2") or by_name.get("x2") or by_no.get("3") or ordered_odds[2][1]
+                if o1x:
+                    odds["dc1x"] = round(o1x, 2)
+                if ox2:
+                    odds["dcx2"] = round(ox2, 2)
+
+            # 3) Karsilikli Gol (Var / Yok)
+            elif len(ordered_odds) == 2 and (("var" in by_name and "yok" in by_name) or mt == 89):
+                oy = by_name.get("var") or by_no.get("1") or ordered_odds[0][1]
+                on = by_name.get("yok") or by_no.get("2") or ordered_odds[1][1]
+                if oy:
+                    odds["btts_yes"] = round(oy, 2)
+                if on:
+                    odds["btts_no"] = round(on, 2)
+
+            # 4) Alt / Ust (1.5, 2.5, 3.5) -> sov degeri ve Alt/Ust isimleriyle guvenli eslesme
+            elif len(ordered_odds) == 2 and ("alt" in by_name or "üst" in by_name or "ust" in by_name):
+                o_alt = by_name.get("alt") or ordered_odds[0][1]
+                o_ust = by_name.get("üst") or by_name.get("ust") or ordered_odds[1][1]
+                # Sadece tam mac (iy / takim golu olmayan) 1.5, 2.5, 3.5 baremleri
+                if sov in ("1.5", "1.50") and "over15" not in odds:
+                    if o_ust:
+                        odds["over15"] = round(o_ust, 2)
+                elif sov in ("2.5", "2.50") and "over25" not in odds:
+                    if o_alt:
+                        odds["under25"] = round(o_alt, 2)
+                    if o_ust:
+                        odds["over25"] = round(o_ust, 2)
+                elif sov in ("3.5", "3.50") and "under35" not in odds:
+                    if o_alt:
+                        odds["under35"] = round(o_alt, 2)
+
+        # Cifte Sans eksikse gercek Iddaa MS 1-X-2 oranlarindan birebir turet (yasal marj korunur)
+        if "ms1" in odds and "msx" in odds:
+            derived_1x = round(max(1.02, (1.0 / ((1.0 / odds["ms1"]) + (1.0 / odds["msx"])))), 2)
+            if "dc1x" not in odds or odds["dc1x"] >= odds["ms1"]:
+                odds["dc1x"] = min(round(odds["ms1"] - 0.04, 2), derived_1x)
+        if "ms2" in odds and "msx" in odds:
+            derived_x2 = round(max(1.02, (1.0 / ((1.0 / odds["ms2"]) + (1.0 / odds["msx"])))), 2)
+            if "dcx2" not in odds or odds["dcx2"] >= odds["ms2"]:
+                odds["dcx2"] = min(round(odds["ms2"] - 0.04, 2), derived_x2)
+
+        # Matematiksel tutarlilik kontrolu (Alt/Ust yanlis markete denk gelmesin)
+        if "under35" in odds and "under25" in odds and odds["under35"] >= odds["under25"]:
+            odds.pop("under35", None)
+        if "over15" in odds and "over25" in odds and odds["over15"] >= odds["over25"]:
+            odds.pop("over15", None)
+
+        if odds:
+            parsed.append({"home": hn, "away": an, "ts": ts, "odds": odds, "src": "iddaa"})
+
+    return parsed
+
+
+def _parse_nesine_events(sg_obj):
+    """bulten.nesine.com sg.EA listesini standart market sozlugune cevirir."""
+    parsed = []
+    if not isinstance(sg_obj, dict):
+        return parsed
+    ea = sg_obj.get("EA") or []
+    logged_sample = False
+
+    for ev in ea:
+        if not isinstance(ev, dict):
+            continue
+        # Sadece futbol (TYPE == 1 veya C/S kodu)
+        if ev.get("TYPE") not in (1, "1", None):
+            continue
+        hn = ev.get("HN") or ""
+        an = ev.get("AN") or ""
+        if not hn or not an:
+            continue
+
+        ma = ev.get("MA") or []
+        if not logged_sample and ma:
+            sample_m = []
+            for m in ma[:10]:
+                outs = [(o.get("N"), o.get("O")) for o in (m.get("OCA") or [])[:4]]
+                sample_m.append({"MTID": m.get("MTID"), "SOV": m.get("SOV"), "OCA": outs})
+            print(f"[NESINE ORNEK] {hn} - {an} | {json.dumps(sample_m, ensure_ascii=False)[:420]}")
+            logged_sample = True
+
+        odds = {}
+        for m in ma:
+            if not isinstance(m, dict):
+                continue
+            mtid = m.get("MTID")
+            sov = str(m.get("SOV") or "").replace(",", ".").strip()
+            oca = m.get("OCA") or []
+            vals = [safe_float(o.get("O"), 0.0) for o in oca]
+            if not vals or any(v < 1.01 or v > 35.0 for v in vals):
+                continue
+
+            if mtid == 1 and len(vals) == 3:
+                odds["ms1"], odds["msx"], odds["ms2"] = round(vals[0], 2), round(vals[1], 2), round(vals[2], 2)
+            elif mtid == 2 and len(vals) == 3:
+                odds["dc1x"], odds["dcx2"] = round(vals[0], 2), round(vals[2], 2)
+            elif mtid == 89 and len(vals) == 2:
+                odds["btts_yes"], odds["btts_no"] = round(vals[0], 2), round(vals[1], 2)
+            elif mtid == 101 and len(vals) == 2:
+                odds["under25"], odds["over25"] = round(vals[0], 2), round(vals[1], 2)
+            elif mtid == 102 and len(vals) == 2:
+                odds["over15"] = round(vals[1], 2)
+            elif mtid == 103 and len(vals) == 2:
+                odds["under35"] = round(vals[0], 2)
+            elif len(vals) == 2 and sov in ("1.5", "2.5", "3.5"):
+                if sov == "1.5" and "over15" not in odds:
+                    odds["over15"] = round(vals[1], 2)
+                elif sov == "2.5" and "over25" not in odds:
+                    odds["under25"], odds["over25"] = round(vals[0], 2), round(vals[1], 2)
+                elif sov == "3.5" and "under35" not in odds:
+                    odds["under35"] = round(vals[0], 2)
+
+        if "ms1" in odds and "msx" in odds:
+            derived_1x = round(max(1.02, (1.0 / ((1.0 / odds["ms1"]) + (1.0 / odds["msx"])))), 2)
+            if "dc1x" not in odds or odds["dc1x"] >= odds["ms1"]:
+                odds["dc1x"] = min(round(odds["ms1"] - 0.04, 2), derived_1x)
+        if "ms2" in odds and "msx" in odds:
+            derived_x2 = round(max(1.02, (1.0 / ((1.0 / odds["ms2"]) + (1.0 / odds["msx"])))), 2)
+            if "dcx2" not in odds or odds["dcx2"] >= odds["ms2"]:
+                odds["dcx2"] = min(round(odds["ms2"] - 0.04, 2), derived_x2)
+
+        if "under35" in odds and "under25" in odds and odds["under35"] >= odds["under25"]:
+            odds.pop("under35", None)
+        if "over15" in odds and "over25" in odds and odds["over15"] >= odds["over25"]:
+            odds.pop("over15", None)
+
+        if odds:
+            parsed.append({"home": hn, "away": an, "ts": 0, "odds": odds, "src": "nesine"})
+
+    return parsed
+
+
+def fetch_turkish_legal_bulten():
     """
-    Kalan gunluk API hakkinin durumuna gore kac mac taranacagini otomatik ayarlar.
-    Bugun %40 kullanilmis (~59 kalan) durumda yaklasik 30 mac tarar + 12 finalist oran + 6 sakatlik = ~49 istek,
-    boylece ~10 guvenlik kredisi bile artar.
+    Canli iddaa.com ve nesine.com bultenlerinden gercek yasal oranlari ceker (0 API-Football hakki!).
+    """
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "tr-TR,tr;q=0.9",
+    }
+    combined = []
+
+    # 1. iddaa.com
+    try:
+        r = requests.get("https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=0&version=0", headers=headers, timeout=12)
+        if r.status_code == 200:
+            js = r.json()
+            data = js.get("data") or {}
+            evs = data.get("events") if isinstance(data, dict) else (data if isinstance(data, list) else [])
+            p_iddaa = _parse_iddaa_events(evs or [])
+            combined.extend(p_iddaa)
+            print(f"[CANLI IDDAA] {len(p_iddaa)} macin yasal orani cekildi.")
+    except Exception as e:
+        print(f"[CANLI IDDAA] Atlandi: {e}")
+
+    # 2. nesine.com (ek/yedek bulten)
+    try:
+        r = requests.get("https://bulten.nesine.com/api/bulten/getprebultenfull", headers=headers, timeout=12)
+        if r.status_code == 200:
+            js = r.json()
+            p_nesine = _parse_nesine_events(js.get("sg") or {})
+            combined.extend(p_nesine)
+            print(f"[CANLI NESINE] {len(p_nesine)} macin yasal orani cekildi.")
+    except Exception as e:
+        print(f"[CANLI NESINE] Atlandi: {e}")
+
+    return combined
+
+
+def lookup_legal_odds_for_match(home_name, away_name, kickoff_ts, legal_bulten):
+    """API-Football macini canli Iddaa/Nesine bultenindeki gercek oranlarla eslestirir."""
+    if not legal_bulten:
+        return {}
+
+    best_entry = None
+    best_score = 0.0
+
+    for item in legal_bulten:
+        # Eger iki tarafta da timestamp varsa, 2 saatten fazla farkli maclari ele
+        if kickoff_ts and item.get("ts"):
+            if abs(kickoff_ts - item["ts"]) > 7200:
+                continue
+        sh = team_similarity(home_name, item["home"])
+        if sh < 0.52:
+            continue
+        sa = team_similarity(away_name, item["away"])
+        if sa < 0.52:
+            continue
+        avg_s = (sh + sa) / 2.0
+        # Daha cok market iceren kayda hafif oncelik
+        richness = min(0.05, len(item["odds"]) * 0.005)
+        total_s = avg_s + richness
+        if total_s > best_score and avg_s >= 0.62:
+            best_score = total_s
+            best_entry = item
+
+    if best_entry:
+        return dict(best_entry["odds"])
+    return {}
+
+
+def compute_dynamic_budget(remaining_after_fixtures, has_live_legal_odds=False):
+    """
+    Kalan gunluk API hakkinin durumuna gore kac mac taranacagini belirler.
+    Canli Iddaa/Nesine oranlari geldiginde /odds icin neredeyse hic API-Football kredisi gerekmez!
     """
     total_target = SAFE_COUPON_SIZE + VALUE_COUPON_SIZE
     if remaining_after_fixtures is None:
-        return 28, 12, True
+        return 26, (4 if has_live_legal_odds else 10), True
 
-    # Her zaman en az 7 kredi yedekte kalsin
-    usable = max(0, remaining_after_fixtures - 7)
+    usable = max(0, remaining_after_fixtures - 5)
 
-    if usable >= 68:
-        odds_n = min(DEFAULT_MAX_ODDS_CHECK, max(12, total_target * 2 + 2))
-        preds_n = min(DEFAULT_MAX_CANDIDATES, usable - odds_n - total_target)
-        return preds_n, odds_n, True
-    elif usable >= 40:
-        # Bugunku (~55-60 kalan) senaryosu: 12 finalist oran + 6 sakatlik + kalan tum hak tahmin taramasina
-        odds_n = 12
-        preds_n = max(16, min(32, usable - odds_n - total_target))
-        return preds_n, odds_n, True
-    elif usable >= 24:
-        odds_n = 9
-        preds_n = max(10, usable - odds_n - total_target)
-        return preds_n, odds_n, True
-    elif usable >= 10:
-        odds_n = min(6, max(4, usable // 3))
-        preds_n = max(6, usable - odds_n)
-        return preds_n, odds_n, False  # Dar kotada sakatlik istegini atla
-    elif remaining_after_fixtures >= 8:
-        # Cok dar gun sonu kotasinda bile en az 6 maci tahminle
-        return max(6, remaining_after_fixtures - 2), 0, False
+    if has_live_legal_odds:
+        # Canli Iddaa oranlari aktif: sadece eslesmeyen olursa max 4 fallback /odds ayir
+        if usable >= 50:
+            return min(DEFAULT_MAX_CANDIDATES, usable - total_target - 4), 4, True
+        elif usable >= 20:
+            return max(10, usable - total_target - 2), 2, True
+        elif usable >= 10:
+            return max(6, usable - 2), 0, False
+        else:
+            return 0, 0, False
     else:
-        return 0, 0, False
+        if usable >= 65:
+            odds_n = min(DEFAULT_MAX_ODDS_CHECK, max(12, total_target * 2 + 2))
+            preds_n = min(DEFAULT_MAX_CANDIDATES, usable - odds_n - total_target)
+            return preds_n, odds_n, True
+        elif usable >= 32:
+            odds_n = 10
+            preds_n = max(12, min(28, usable - odds_n - total_target))
+            return preds_n, odds_n, True
+        elif usable >= 14:
+            odds_n = 6
+            preds_n = max(6, usable - odds_n)
+            return preds_n, odds_n, False
+        elif remaining_after_fixtures >= 8:
+            return max(6, remaining_after_fixtures - 2), 0, False
+        else:
+            return 0, 0, False
 
 
 def evaluate_pick_outcome(pick_key, hg, ag):
-    """Biten mac skoruna gore tahminin tutup tutmadigini hesaplar."""
     tot = hg + ag
     if pick_key == "ms1":
         return hg > ag
@@ -254,10 +598,6 @@ def evaluate_pick_outcome(pick_key, hg, ag):
 
 
 def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
-    """
-    Onceki gune ait yayinlanmis maclar varsa TEK bir /fixtures?ids=... istegiyle
-    sonuclarini cekip data/gecmis-karne.json dosyasina isler ve 7 gunluk ozet dondurur.
-    """
     history = []
     if os.path.exists(karne_path):
         try:
@@ -276,9 +616,8 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
                 prev = json.load(f)
             prev_date = prev.get("date")
             prev_picks = prev.get("picks") or []
-            # Sadece onceki bir gunse ve henuz karnelenmediyse + kota yeterliyse 1 istek at
             if prev_date and prev_date < today_iso and prev_date not in graded_dates and prev_picks:
-                if API_QUOTA["remaining"] is None or API_QUOTA["remaining"] > 18:
+                if API_QUOTA["remaining"] is None or API_QUOTA["remaining"] > 15:
                     ids = [str(p["fixture_id"]) for p in prev_picks if p.get("fixture_id")][:20]
                     if ids:
                         fx_list = api_get("/fixtures", {"ids": "-".join(ids)}, api_key)
@@ -323,7 +662,7 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
                                 })
                             if day_record["safe_total"] + day_record["value_total"] > 0:
                                 history.append(day_record)
-                                history = history[-14:]  # Son 14 gunu tut
+                                history = history[-14:]
                                 os.makedirs(os.path.dirname(karne_path), exist_ok=True)
                                 with open(karne_path, "w", encoding="utf-8") as f:
                                     json.dump(history, f, ensure_ascii=False, indent=2)
@@ -354,7 +693,6 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
 
 
 def select_diverse_candidates(upcoming, today_iso, max_total=DEFAULT_MAX_CANDIDATES, max_per_league=MAX_PER_LEAGUE_SCAN):
-    """Oncelikli liglerden prime-time odakli ve dengeli (round-robin) aday secer."""
     by_league = defaultdict(list)
     for fx in upcoming:
         lid = (fx.get("league") or {}).get("id")
@@ -416,18 +754,10 @@ def poisson_pmf(lam, k):
 
 
 def compute_poisson_markets(lam_home, lam_away, max_goals=6):
-    """0..6 gol matrisiyle MS, Cifte Sans, 1.5/2.5 Ust, 2.5/3.5 Alt ve KG Var/Yok olasiliklari."""
     lam_h = max(0.25, min(3.8, lam_home))
     lam_a = max(0.20, min(3.6, lam_away))
 
-    p_home = 0.0
-    p_draw = 0.0
-    p_away = 0.0
-    p_over15 = 0.0
-    p_over25 = 0.0
-    p_under35 = 0.0
-    p_btts = 0.0
-
+    p_home = p_draw = p_away = p_over15 = p_over25 = p_under35 = p_btts = 0.0
     for hg in range(max_goals + 1):
         ph = poisson_pmf(lam_h, hg)
         for ag in range(max_goals + 1):
@@ -478,57 +808,18 @@ def translate_form(form_str):
 
 
 def to_iddaa_odds(global_odd):
-    """Global (Bet365/Pinnacle) oranini Turkiye yasal bahis (Iddaa) marjina kalibre eder."""
     o = safe_float(global_odd, 0.0)
     if o <= 1.01:
         return 1.02
     calibrated = round(o * IDDAA_GLOBAL_MULTIPLIER, 2)
-    # Yasal oran her zaman global orandan kucuk ve en az 1.02 olmali
     return max(1.02, min(round(o - 0.02, 2), calibrated))
 
 
 def estimate_fair_odd(prob):
-    """Yasal Iddaa (~%86 payout) bazli tahmini oran."""
     return round(max(1.03, (1.0 / max(0.12, prob)) * IDDAA_MODEL_PAYOUT), 2)
 
 
-def probe_turkish_legal_endpoints():
-    """
-    GitHub Actions sunucusundan Iddaa/Nesine resmi JSON uclarina erisim olup olmadigini
-    0 API-Football kredisiyle hizlica test edip loga yazar (asla hata verip botu durdurmaz).
-    """
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
-        "Accept": "application/json, text/plain, */*",
-        "Accept-Language": "tr-TR,tr;q=0.9",
-    }
-    endpoints = [
-        ("iddaa.com", "https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=0&version=0"),
-        ("nesine.com", "https://bulten.nesine.com/api/bulten/getprebultenfull"),
-    ]
-    for name, url in endpoints:
-        try:
-            r = requests.get(url, headers=headers, timeout=6)
-            snippet = ""
-            if r.status_code == 200:
-                try:
-                    js = r.json()
-                    if isinstance(js, dict):
-                        snippet = f"keys={list(js.keys())[:6]}"
-                except Exception:
-                    snippet = "non-json"
-            print(f"[YASAL ERISIM TESTI] {name} -> HTTP {r.status_code} {snippet}")
-        except Exception as e:
-            print(f"[YASAL ERISIM TESTI] {name} -> Erisim yok ({type(e).__name__})")
-
-
 def evaluate_fixture_dual_coupons(fixture, pred_payload):
-    """
-    Tek bir mac icin hem SAGLAM Kupon (safe_candidates) hem de FIRSAT Kuponu (value_candidates)
-    adaylarini hesaplar.
-    - Hem yuksek gol (1.5 Ust, 2.5 Ust, KG Var) hem dusuk gol (3.5 Alt, 2.5 Alt, KG Yok)
-      hem de taraf (MS 1/2, 1X/X2) marketlerini degerlendirir.
-    """
     fx = fixture.get("fixture", {})
     lg = fixture.get("league", {})
     tm = fixture.get("teams", {})
@@ -539,10 +830,13 @@ def evaluate_fixture_dual_coupons(fixture, pred_payload):
     league_name = lg.get("name", "Lig")
     country = lg.get("country", "")
     kickoff_iso = fx.get("date", "")
+    kickoff_ts = fx.get("timestamp") or 0
     kickoff_time = "--:--"
     try:
         dt = datetime.fromisoformat(kickoff_iso.replace("Z", "+00:00")).astimezone(TR_TZ)
         kickoff_time = dt.strftime("%H:%M")
+        if not kickoff_ts:
+            kickoff_ts = int(dt.timestamp())
     except Exception:
         pass
 
@@ -580,7 +874,6 @@ def evaluate_fixture_dual_coupons(fixture, pred_payload):
     h_def_pct = safe_float(h_l5.get("def"), 50.0)
     a_def_pct = safe_float(a_l5.get("def"), 50.0)
 
-    # Celiski kontrolu (Saglam kupon kilidi): Sezon ortalamasiyla son 5 mac arasi cok dalgali mi?
     is_volatile = (
         abs(h_l5_gf - h_gf_home) > 1.30
         or abs(a_l5_gf - a_gf_away) > 1.30
@@ -588,7 +881,6 @@ def evaluate_fixture_dual_coupons(fixture, pred_payload):
         or abs(a_l5_ga - a_ga_away) > 1.30
     )
 
-    # Agirlikli Beklenen Gol (xG)
     xg_home = (0.55 * ((h_gf_home + a_ga_away) / 2.0) + 0.45 * ((h_l5_gf + a_l5_ga) / 2.0)) * 1.04
     xg_away = (0.55 * ((a_gf_away + h_ga_home) / 2.0) + 0.45 * ((a_l5_gf + h_l5_ga) / 2.0)) * 0.97
 
@@ -599,7 +891,6 @@ def evaluate_fixture_dual_coupons(fixture, pred_payload):
 
     poiss = compute_poisson_markets(xg_home, xg_away)
 
-    # %70 Poisson + %30 API-Football harmani
     api_p_h = safe_float((preds.get("percent") or {}).get("home"), poiss["ms1"] * 100) / 100.0
     api_p_d = safe_float((preds.get("percent") or {}).get("draw"), poiss["msx"] * 100) / 100.0
     api_p_a = safe_float((preds.get("percent") or {}).get("away"), poiss["ms2"] * 100) / 100.0
@@ -614,16 +905,11 @@ def evaluate_fixture_dual_coupons(fixture, pred_payload):
         poiss["dc1x"] = poiss["ms1"] + poiss["msx"]
         poiss["dcx2"] = poiss["ms2"] + poiss["msx"]
 
-    # H2H analizi (son 5 mac)
     h2h_recent = h2h_list[:5]
-    h2h_over25 = 0
-    h2h_under35 = 0
-    h2h_btts = 0
-    h2h_total_goals = 0
+    h2h_over25 = h2h_under35 = h2h_btts = h2h_total_goals = 0
     for m in h2h_recent:
         g = m.get("goals") or {}
-        gh = g.get("home")
-        ga = g.get("away")
+        gh, ga = g.get("home"), g.get("away")
         if isinstance(gh, int) and isinstance(ga, int):
             h2h_total_goals += (gh + ga)
             if gh + ga >= 3:
@@ -635,22 +921,20 @@ def evaluate_fixture_dual_coupons(fixture, pred_payload):
     h2h_count = len(h2h_recent)
     h2h_avg_goals = round(h2h_total_goals / h2h_count, 2) if h2h_count > 0 else None
 
-    home_form_arr = translate_form(h_league.get("form"))
-    away_form_arr = translate_form(a_league.get("form"))
-
     base_info = {
         "fixture_id": fx.get("id"),
         "league_id": league_id,
         "league": f"{league_name}" + (f" ({country})" if country and country != "World" else ""),
         "league_priority": PRIORITY_LEAGUES.get(league_id, 40),
         "kickoff": kickoff_time,
+        "kickoff_ts": kickoff_ts,
         "home": home_name,
         "away": away_name,
         "metrics": {
             "xg_home": round(xg_home, 2),
             "xg_away": round(xg_away, 2),
-            "home_form": home_form_arr,
-            "away_form": away_form_arr,
+            "home_form": translate_form(h_league.get("form")),
+            "away_form": translate_form(a_league.get("form")),
             "home_form_pct": int(round(h_form_pct)),
             "away_form_pct": int(round(a_form_pct)),
             "home_att_pct": int(round(h_att_pct)),
@@ -676,9 +960,7 @@ def evaluate_fixture_dual_coupons(fixture, pred_payload):
         "value_angles": [],
     }
 
-    # =========================================================================
-    # 1. SAGLAM KUPON ADAYLARI (Yuksek ihtimal + oynanabilir 1.22-1.52 bandina oncelik)
-    # =========================================================================
+    # --- 1. SAGLAM KUPON ADAYLARI ---
     vol_pen = -5.5 if is_volatile else 0.0
 
     def safe_sweet_bonus(prob_val):
@@ -688,193 +970,124 @@ def evaluate_fixture_dual_coupons(fixture, pred_payload):
         if SAFE_MIN_ODDS <= eo < SAFE_SWEET_MIN or SAFE_SWEET_MAX < eo <= SAFE_MAX_ODDS:
             return 3.0
         if eo < SAFE_MIN_ODDS:
-            return -12.0  # Asiri dusuk (1.03-1.10) oranlar shortlist'i tıkamasin
+            return -12.0
         return 0.0
 
-    # 3.5 Alt (Kapali/kontrollu maclar icin altin tampon)
     if poiss["under35"] >= 0.72 and total_xg <= 2.50:
         h2h_b = 3.0 if (h2h_count >= 3 and h2h_under35 >= 3) else 0.0
         base_info["safe_angles"].append({
-            "coupon_type": "safe",
-            "pick": "3.5 Alt",
-            "pick_key": "under35",
-            "prob": poiss["under35"],
-            "confidence": int(round(min(89, poiss["under35"] * 100))),
+            "coupon_type": "safe", "pick": "3.5 Alt", "pick_key": "under35",
+            "prob": poiss["under35"], "confidence": int(round(min(89, poiss["under35"] * 100))),
             "est_odds": estimate_fair_odd(poiss["under35"]),
             "pre_score": round(poiss["under35"] * 100 + h2h_b + safe_sweet_bonus(poiss["under35"]) + vol_pen + 2.0, 2),
         })
-
-    # 1.5 Ust (Gollu maclar icin guvenli tampon)
     if poiss["over15"] >= 0.72 and total_xg >= 2.35:
         h2h_b = 2.5 if (h2h_count >= 3 and h2h_over25 >= 2) else 0.0
         base_info["safe_angles"].append({
-            "coupon_type": "safe",
-            "pick": "1.5 Üst",
-            "pick_key": "over15",
-            "prob": poiss["over15"],
-            "confidence": int(round(min(88, poiss["over15"] * 100))),
+            "coupon_type": "safe", "pick": "1.5 Üst", "pick_key": "over15",
+            "prob": poiss["over15"], "confidence": int(round(min(88, poiss["over15"] * 100))),
             "est_odds": estimate_fair_odd(poiss["over15"]),
             "pre_score": round(poiss["over15"] * 100 + h2h_b + safe_sweet_bonus(poiss["over15"]) + vol_pen + 1.5, 2),
         })
-
-    # 2.5 Alt (Cok dusuk gol beklentili maclarda saglam secim)
     if poiss["under25"] >= 0.64 and total_xg <= 2.05:
         h2h_b = 3.0 if (h2h_count >= 3 and h2h_over25 <= 1) else 0.0
         base_info["safe_angles"].append({
-            "coupon_type": "safe",
-            "pick": "2.5 Alt",
-            "pick_key": "under25",
-            "prob": poiss["under25"],
-            "confidence": int(round(min(84, poiss["under25"] * 100))),
+            "coupon_type": "safe", "pick": "2.5 Alt", "pick_key": "under25",
+            "prob": poiss["under25"], "confidence": int(round(min(84, poiss["under25"] * 100))),
             "est_odds": estimate_fair_odd(poiss["under25"]),
             "pre_score": round(poiss["under25"] * 100 + h2h_b + safe_sweet_bonus(poiss["under25"]) + vol_pen + 2.0, 2),
         })
-
-    # 1X Cifte Sans (Evinde tutarli takim)
     if 0.65 <= poiss["dc1x"] <= 0.85 and h_form_pct >= 40:
         form_b = 3.0 if h_form_pct >= a_form_pct + 10 else 0.0
         base_info["safe_angles"].append({
-            "coupon_type": "safe",
-            "pick": "1X Çifte Şans",
-            "pick_key": "dc1x",
-            "prob": poiss["dc1x"],
-            "confidence": int(round(min(87, poiss["dc1x"] * 100))),
+            "coupon_type": "safe", "pick": "1X Çifte Şans", "pick_key": "dc1x",
+            "prob": poiss["dc1x"], "confidence": int(round(min(87, poiss["dc1x"] * 100))),
             "est_odds": estimate_fair_odd(poiss["dc1x"]),
             "pre_score": round(poiss["dc1x"] * 100 + form_b + safe_sweet_bonus(poiss["dc1x"]) + vol_pen + 1.5, 2),
         })
-
-    # X2 Cifte Sans (Deplasmanda saglam takim)
     if 0.65 <= poiss["dcx2"] <= 0.85 and a_form_pct >= 45:
         form_b = 3.5 if a_form_pct >= h_form_pct + 10 else 0.0
         base_info["safe_angles"].append({
-            "coupon_type": "safe",
-            "pick": "X2 Çifte Şans",
-            "pick_key": "dcx2",
-            "prob": poiss["dcx2"],
-            "confidence": int(round(min(86, poiss["dcx2"] * 100))),
+            "coupon_type": "safe", "pick": "X2 Çifte Şans", "pick_key": "dcx2",
+            "prob": poiss["dcx2"], "confidence": int(round(min(86, poiss["dcx2"] * 100))),
             "est_odds": estimate_fair_odd(poiss["dcx2"]),
             "pre_score": round(poiss["dcx2"] * 100 + form_b + safe_sweet_bonus(poiss["dcx2"]) + vol_pen + 2.0, 2),
         })
-
-    # Net MS 1 veya MS 2 (Oran 1.24-1.60 bandindaki guclu favori)
     if 0.60 <= poiss["ms1"] <= 0.78 and h_form_pct >= 55:
         base_info["safe_angles"].append({
-            "coupon_type": "safe",
-            "pick": "MS 1",
-            "pick_key": "ms1",
-            "prob": poiss["ms1"],
-            "confidence": int(round(min(85, poiss["ms1"] * 100))),
+            "coupon_type": "safe", "pick": "MS 1", "pick_key": "ms1",
+            "prob": poiss["ms1"], "confidence": int(round(min(85, poiss["ms1"] * 100))),
             "est_odds": estimate_fair_odd(poiss["ms1"]),
             "pre_score": round(poiss["ms1"] * 100 + safe_sweet_bonus(poiss["ms1"]) + vol_pen + 3.0, 2),
         })
     if 0.60 <= poiss["ms2"] <= 0.78 and a_form_pct >= 55:
         base_info["safe_angles"].append({
-            "coupon_type": "safe",
-            "pick": "MS 2",
-            "pick_key": "ms2",
-            "prob": poiss["ms2"],
-            "confidence": int(round(min(85, poiss["ms2"] * 100))),
+            "coupon_type": "safe", "pick": "MS 2", "pick_key": "ms2",
+            "prob": poiss["ms2"], "confidence": int(round(min(85, poiss["ms2"] * 100))),
             "est_odds": estimate_fair_odd(poiss["ms2"]),
             "pre_score": round(poiss["ms2"] * 100 + safe_sweet_bonus(poiss["ms2"]) + vol_pen + 3.5, 2),
         })
 
-    # =========================================================================
-    # 2. FIRSAT / DEGER KUPONU ADAYLARI (1.62 - 2.55, Alt/Ust + KG + Taraf!)
-    # =========================================================================
-    # KG Var
+    # --- 2. FIRSAT / DEGER KUPONU ADAYLARI ---
     if poiss["btts_yes"] >= 0.52 and xg_home >= 0.90 and xg_away >= 0.80:
         h2h_b = 3.5 if (h2h_count >= 3 and h2h_btts >= 3) else 0.0
         base_info["value_angles"].append({
-            "coupon_type": "value",
-            "pick": "KG Var",
-            "pick_key": "btts_yes",
-            "prob": poiss["btts_yes"],
-            "confidence": int(round(min(80, poiss["btts_yes"] * 100))),
+            "coupon_type": "value", "pick": "KG Var", "pick_key": "btts_yes",
+            "prob": poiss["btts_yes"], "confidence": int(round(min(80, poiss["btts_yes"] * 100))),
             "est_odds": estimate_fair_odd(poiss["btts_yes"]),
             "pre_score": round(poiss["btts_yes"] * 100 + h2h_b, 2),
         })
-
-    # KG Yok (Dusuk gol beklentili / tek tarafli savunma maclari)
     if poiss["btts_no"] >= 0.55 and (xg_home <= 0.88 or xg_away <= 0.75):
         h2h_b = 3.0 if (h2h_count >= 3 and h2h_btts <= 1) else 0.0
         base_info["value_angles"].append({
-            "coupon_type": "value",
-            "pick": "KG Yok",
-            "pick_key": "btts_no",
-            "prob": poiss["btts_no"],
-            "confidence": int(round(min(80, poiss["btts_no"] * 100))),
+            "coupon_type": "value", "pick": "KG Yok", "pick_key": "btts_no",
+            "prob": poiss["btts_no"], "confidence": int(round(min(80, poiss["btts_no"] * 100))),
             "est_odds": estimate_fair_odd(poiss["btts_no"]),
             "pre_score": round(poiss["btts_no"] * 100 + h2h_b, 2),
         })
-
-    # 2.5 Ust
     if poiss["over25"] >= 0.53 and total_xg >= 2.55:
         h2h_b = 3.5 if (h2h_count >= 3 and h2h_over25 >= 3) else 0.0
         base_info["value_angles"].append({
-            "coupon_type": "value",
-            "pick": "2.5 Üst",
-            "pick_key": "over25",
-            "prob": poiss["over25"],
-            "confidence": int(round(min(82, poiss["over25"] * 100))),
+            "coupon_type": "value", "pick": "2.5 Üst", "pick_key": "over25",
+            "prob": poiss["over25"], "confidence": int(round(min(82, poiss["over25"] * 100))),
             "est_odds": estimate_fair_odd(poiss["over25"]),
             "pre_score": round(poiss["over25"] * 100 + h2h_b, 2),
         })
-
-    # 2.5 Alt (Dusuk gol beklentili maclarin yildizi!)
     if poiss["under25"] >= 0.55 and total_xg <= 2.30:
         h2h_b = 3.5 if (h2h_count >= 3 and h2h_over25 <= 1) else 0.0
         base_info["value_angles"].append({
-            "coupon_type": "value",
-            "pick": "2.5 Alt",
-            "pick_key": "under25",
-            "prob": poiss["under25"],
-            "confidence": int(round(min(80, poiss["under25"] * 100))),
+            "coupon_type": "value", "pick": "2.5 Alt", "pick_key": "under25",
+            "prob": poiss["under25"], "confidence": int(round(min(80, poiss["under25"] * 100))),
             "est_odds": estimate_fair_odd(poiss["under25"]),
             "pre_score": round(poiss["under25"] * 100 + h2h_b + 1.0, 2),
         })
-
-    # Degerli MS 1 / MS 2 (Oran 1.62 - 2.55 bandini hedefleyen)
     if 0.46 <= poiss["ms1"] <= 0.64:
         form_b = 3.5 if (h_form_pct - a_form_pct) >= 15 else 0.0
         base_info["value_angles"].append({
-            "coupon_type": "value",
-            "pick": "MS 1",
-            "pick_key": "ms1",
-            "prob": poiss["ms1"],
-            "confidence": int(round(poiss["ms1"] * 100)),
+            "coupon_type": "value", "pick": "MS 1", "pick_key": "ms1",
+            "prob": poiss["ms1"], "confidence": int(round(poiss["ms1"] * 100)),
             "est_odds": estimate_fair_odd(poiss["ms1"]),
             "pre_score": round(poiss["ms1"] * 100 + form_b + 2.0, 2),
         })
     if 0.45 <= poiss["ms2"] <= 0.64:
         form_b = 4.0 if (a_form_pct - h_form_pct) >= 15 else 0.0
         base_info["value_angles"].append({
-            "coupon_type": "value",
-            "pick": "MS 2",
-            "pick_key": "ms2",
-            "prob": poiss["ms2"],
-            "confidence": int(round(poiss["ms2"] * 100)),
+            "coupon_type": "value", "pick": "MS 2", "pick_key": "ms2",
+            "prob": poiss["ms2"], "confidence": int(round(poiss["ms2"] * 100)),
             "est_odds": estimate_fair_odd(poiss["ms2"]),
             "pre_score": round(poiss["ms2"] * 100 + form_b + 2.5, 2),
         })
-
-    # Yuksek oranli Cifte Sans (1X veya X2 gercek orani >= 1.62 cikabilecek underdog/dengeli maclar)
     if 0.54 <= poiss["dc1x"] <= 0.64 and h_form_pct >= a_form_pct:
         base_info["value_angles"].append({
-            "coupon_type": "value",
-            "pick": "1X Çifte Şans",
-            "pick_key": "dc1x",
-            "prob": poiss["dc1x"],
-            "confidence": int(round(poiss["dc1x"] * 100)),
+            "coupon_type": "value", "pick": "1X Çifte Şans", "pick_key": "dc1x",
+            "prob": poiss["dc1x"], "confidence": int(round(poiss["dc1x"] * 100)),
             "est_odds": estimate_fair_odd(poiss["dc1x"]),
             "pre_score": round(poiss["dc1x"] * 100, 2),
         })
     if 0.54 <= poiss["dcx2"] <= 0.64 and a_form_pct >= h_form_pct:
         base_info["value_angles"].append({
-            "coupon_type": "value",
-            "pick": "X2 Çifte Şans",
-            "pick_key": "dcx2",
-            "prob": poiss["dcx2"],
-            "confidence": int(round(poiss["dcx2"] * 100)),
+            "coupon_type": "value", "pick": "X2 Çifte Şans", "pick_key": "dcx2",
+            "prob": poiss["dcx2"], "confidence": int(round(poiss["dcx2"] * 100)),
             "est_odds": estimate_fair_odd(poiss["dcx2"]),
             "pre_score": round(poiss["dcx2"] * 100 + 1.0, 2),
         })
@@ -888,7 +1101,6 @@ def evaluate_fixture_dual_coupons(fixture, pred_payload):
 
 
 def _collect_market_odds(bookmakers, bet_id, exact_bet_name, accepted_values):
-    """Tum bahis sirketlerinden ilgili marketin medyan oranini toplar (buyuk sirketler oncelikli)."""
     pref_vals = []
     all_vals = []
     accepted_lower = {v.lower() for v in accepted_values}
@@ -919,7 +1131,7 @@ def _collect_market_odds(bookmakers, bet_id, exact_bet_name, accepted_values):
 
 
 def extract_all_market_odds(odds_resp):
-    """Bir macin /odds yanitindan tum ana marketlerin (3.5 Alt ve KG Yok dahil) gercek medyan oranlarini cikarir."""
+    """API-Football /odds yedek cekicisi (yasal Iddaa marjina x0.91 kalibre edilir)."""
     result = {}
     if not odds_resp or not isinstance(odds_resp, list):
         return result
@@ -941,7 +1153,6 @@ def extract_all_market_odds(odds_resp):
     if ms2:
         result["ms2"] = ms2
 
-    # Cifte Sans + matematiksel tutarlilik kilidi (1X < MS1, X2 < MS2)
     dc1x = _collect_market_odds(bookmakers, 12, "Double Chance", {"Home/Draw", "1X", "Home or Draw"})
     if ms1 and msx:
         derived_1x = round(max(1.02, (1.0 / ((1.0 / ms1) + (1.0 / msx))) * 0.99), 2)
@@ -958,7 +1169,6 @@ def extract_all_market_odds(odds_resp):
     if dcx2:
         result["dcx2"] = dcx2
 
-    # Gol Alt/Ust marketleri (1.5 Ust, 2.5 Ust, 2.5 Alt, 3.5 Alt)
     for key, val_name in [
         ("over15", "Over 1.5"),
         ("over25", "Over 2.5"),
@@ -969,7 +1179,6 @@ def extract_all_market_odds(odds_resp):
         if o:
             result[key] = o
 
-    # KG Var / KG Yok
     btts_y = _collect_market_odds(bookmakers, 8, "Both Teams Score", {"Yes"})
     btts_n = _collect_market_odds(bookmakers, 8, "Both Teams Score", {"No"})
     if btts_y:
@@ -977,10 +1186,7 @@ def extract_all_market_odds(odds_resp):
     if btts_n:
         result["btts_no"] = btts_n
 
-    # Tum yabanci piyasa oranlarini Turkiye yasal bahis (Iddaa) olcegine kalibre et
     legal_result = {k: to_iddaa_odds(v) for k, v in result.items()}
-
-    # Yasal olcekte de Cifte Sans < MS matematiksel tutarliligini koru
     if "dc1x" in legal_result and "ms1" in legal_result and legal_result["dc1x"] >= legal_result["ms1"]:
         legal_result["dc1x"] = max(1.02, round(legal_result["ms1"] - 0.06, 2))
     if "dcx2" in legal_result and "ms2" in legal_result and legal_result["dcx2"] >= legal_result["ms2"]:
@@ -989,8 +1195,7 @@ def extract_all_market_odds(odds_resp):
     return legal_result
 
 
-def score_angle_for_coupon(angle, market_odds_dict):
-    """Gercek piyasa oranina gore Saglam (1.20-1.58) veya Firsat (1.62-2.55) filtresinden gecirir."""
+def score_angle_for_coupon(angle, market_odds_dict, is_live_iddaa=False):
     pk = angle["pick_key"]
     ctype = angle["coupon_type"]
     real_odd = market_odds_dict.get(pk)
@@ -1013,19 +1218,18 @@ def score_angle_for_coupon(angle, market_odds_dict):
     prob = angle["prob"]
     ev_pct = round(((prob * odd) - 1.0) * 100.0, 1)
 
-    # Yasal Iddaa marji (~%13-14) dusuldugu icin yalnizca asiri dusuk (-%18 alti) oranlari ele
     if src == "piyasa" and ev_pct < -18.0:
         return None
 
     sweet_bonus = (8.0 if ctype == "safe" else 4.5) if (sweet_min <= odd <= sweet_max) else 0.0
+    live_bonus = 3.5 if (src == "piyasa" and is_live_iddaa) else (1.5 if src == "piyasa" else 0.0)
+
     if ctype == "safe":
-        # Saglam kuponda olasilik agirlikli + hafif EV bonusu
         ev_bonus = max(-6.0, min(10.0, ev_pct * 0.6))
-        final_score = round((prob * 100.0) + ev_bonus + sweet_bonus, 2)
+        final_score = round((prob * 100.0) + ev_bonus + sweet_bonus + live_bonus, 2)
     else:
-        # Firsat kuponunda +EV ve degerli oran agirlikli
         ev_bonus = max(-8.0, min(18.0, ev_pct * 1.0))
-        final_score = round((prob * 100.0) + ev_bonus + sweet_bonus, 2)
+        final_score = round((prob * 100.0) + ev_bonus + sweet_bonus + live_bonus, 2)
 
     out = dict(angle)
     out["odds"] = odd
@@ -1044,7 +1248,7 @@ def build_final_pick(match_info, angle, market_odds_dict):
     if ctype == "safe":
         risk = "Düşük Risk"
     else:
-        risk = "Yüksek Oran / Değer" if (odd >= 2.05 or ev >= 8.0) else "Orta Risk / Değer"
+        risk = "Yüksek Oran / Değer" if (odd >= 2.00 or ev >= 8.0) else "Orta Risk / Değer"
 
     metrics_copy = dict(match_info["metrics"])
     if market_odds_dict.get("under35"):
@@ -1073,11 +1277,6 @@ def build_final_pick(match_info, angle, market_odds_dict):
 
 
 def select_dual_coupons(safe_pool, value_pool):
-    """
-    2 ayri kupon (SAFE_COUPON_SIZE + VALUE_COUPON_SIZE) olusturur:
-    - Iki kuponda kesinlikle ayni mac yer almaz.
-    - Her kupon kendi icinde market cesitliligini (Alt/Ust/KG/Taraf) ve lig cesitliligini korur.
-    """
     safe_sorted = sorted(safe_pool, key=lambda x: x["score_rank"], reverse=True)
     value_sorted = sorted(value_pool, key=lambda x: x["score_rank"], reverse=True)
 
@@ -1089,7 +1288,6 @@ def select_dual_coupons(safe_pool, value_pool):
         market_counts = defaultdict(int)
         local_leagues = defaultdict(int)
 
-        # 1. Gecis: Katı lig (kupon ici max 1) + market cesitliligi (max 1-2)
         for item in pool:
             if len(chosen) >= target_n:
                 break
@@ -1110,7 +1308,6 @@ def select_dual_coupons(safe_pool, value_pool):
             global_league_counts[lid] += 1
             market_counts[pk] += 1
 
-        # 2. Gecis: Eksik kaldiysa lig/market cesitliligini hafif esnet (ayni mac asla alinmaz)
         if len(chosen) < target_n:
             for item in pool:
                 if len(chosen) >= target_n:
@@ -1180,7 +1377,7 @@ def build_rule_based_turkish_analysis(p):
 
     ev = p.get("ev_pct", 0)
     if ev >= 3.0:
-        parts.append(f"Piyasa oranına göre +%{ev} istatistiksel değer (+EV) taşıyor.")
+        parts.append(f"Yasal orana göre +%{ev} istatistiksel değer (+EV) taşıyor.")
 
     if p["injuries"]:
         parts.append(f"Eksikler: {', '.join(p['injuries'][:2])}.")
@@ -1255,21 +1452,24 @@ def run_pipeline():
         print(f"[ATLANDI] {today_iso} gunu icin sabah bulteni zaten guncel. API kotasi korundu.")
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) Ikili Kupon Motoru ({SAFE_COUPON_SIZE} Saglam + {VALUE_COUPON_SIZE} Firsat | Yasal Oran Olcegi)...")
-    probe_turkish_legal_endpoints()
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) Ikili Kupon Motoru v6 (Canli Iddaa + 10/dk Hiz Korumasi)...")
 
-    # 1. Gunun fiksturu (1 API istegi)
+    # 1. Once Canli Iddaa & Nesine yasal bultenini cek (0 API-Football kredisi!)
+    legal_bulten = fetch_turkish_legal_bulten()
+    has_live_legal = len(legal_bulten) > 0
+
+    # 2. Gunun fiksturu (1 API-Football istegi)
     fixtures = api_get("/fixtures", {"date": today_iso, "timezone": "Europe/Istanbul"}, api_key)
     if not fixtures:
-        print("[UYARI] API-Football'dan fikstur donmedi (kota veya baglanti sorunu). Mevcut dosya korunuyor.", file=sys.stderr)
+        print("[UYARI] API-Football'dan fikstur donmedi. Mevcut dosya korunuyor.", file=sys.stderr)
         return
 
-    # 2. Varsa dunun sonuclarini tek istekte karnele (ayni gunse 0 istek harcar)
+    # 3. Varsa dunun sonuclarini tek istekte karnele
     scorecard = update_yesterday_scorecard(out_path, karne_path, today_iso, api_key)
 
     rem = API_QUOTA["remaining"]
-    max_cands, max_odds_checks, fetch_injuries = compute_dynamic_budget(rem)
-    print(f"[KOTA] Kalan hak: {rem}/{API_QUOTA['limit']} -> Plan: {max_cands} mac tara, {max_odds_checks} finalist oran cek, sakatlik={'Evet' if fetch_injuries else 'Hayir'}")
+    max_cands, max_fallback_odds, fetch_injuries = compute_dynamic_budget(rem, has_live_legal)
+    print(f"[KOTA] Kalan hak: {rem}/{API_QUOTA['limit']} | Canli Yasal Bulten: {len(legal_bulten)} mac -> Plan: {max_cands} mac tara, max {max_fallback_odds} yedek /odds, sakatlik={'Evet' if fetch_injuries else 'Hayir'}")
 
     if max_cands <= 0:
         print("[UYARI] Yeterli gunluk API hakki kalmadi. Mevcut bulten korunuyor.", file=sys.stderr)
@@ -1286,16 +1486,16 @@ def run_pipeline():
     scanned_leagues = sorted(set((f.get("league") or {}).get("name", "?") for f in candidates))
     print(f"[BILGI] {len(upcoming)} uygun mac bulundu. {len(scanned_leagues)} farkli ligden {len(candidates)} mac taraniyor...")
 
-    # 3. Adaylar icin /predictions cek (canli kota korumasiyla!)
+    # 4. Adaylar icin /predictions cek (dakikalik 10 istek limiti korumali!)
     evaluated = {}
     safe_pre = []
     value_pre = []
-    min_reserve_for_odds_and_inj = max_odds_checks + (SAFE_COUPON_SIZE + VALUE_COUPON_SIZE if fetch_injuries else 0) + 4
+    min_reserve = max_fallback_odds + (SAFE_COUPON_SIZE + VALUE_COUPON_SIZE if fetch_injuries else 0) + 3
 
     scanned_actual = 0
     for fx in candidates:
-        if API_QUOTA["remaining"] is not None and API_QUOTA["remaining"] <= min_reserve_for_odds_and_inj:
-            print(f"[KOTA KORUMA] Kalan hak {API_QUOTA['remaining']}; oran ve sakatlik icin tarama {scanned_actual}. macta durduruldu.")
+        if API_QUOTA["remaining"] is not None and API_QUOTA["remaining"] <= min_reserve:
+            print(f"[KOTA KORUMA] Kalan hak {API_QUOTA['remaining']}; tarama {scanned_actual}. macta durduruldu.")
             break
         fid = (fx.get("fixture") or {}).get("id")
         if not fid:
@@ -1311,90 +1511,59 @@ def run_pipeline():
                 safe_pre.append((info["safe_angles"][0]["pre_score"], fid))
             if info["value_angles"]:
                 value_pre.append((info["value_angles"][0]["pre_score"], fid))
-        time.sleep(0.18)
 
-    # 4. Hem Saglam hem Firsat havuzundan dengeli finalistleri secip gercek oran cek
+    # 5. Tum taranan maclari ONCE canli Iddaa/Nesine oranlariyla (0 kredi!) eslestir;
+    # sadece eslesmeyen en iyi finalistler icin yedek API-Football /odds kullan.
     safe_pre.sort(key=lambda x: x[0], reverse=True)
     value_pre.sort(key=lambda x: x[0], reverse=True)
 
-    shortlist_fids = []
-    shortlist_set = set()
-    max_len = max(len(safe_pre), len(value_pre))
-    for i in range(max_len):
-        if len(shortlist_fids) >= max_odds_checks:
-            break
-        if i < len(safe_pre) and safe_pre[i][1] not in shortlist_set:
-            shortlist_fids.append(safe_pre[i][1])
-            shortlist_set.add(safe_pre[i][1])
-        if len(shortlist_fids) >= max_odds_checks:
-            break
-        if i < len(value_pre) and value_pre[i][1] not in shortlist_set:
-            shortlist_fids.append(value_pre[i][1])
-            shortlist_set.add(value_pre[i][1])
-
-    print(f"[BILGI] {len(evaluated)} uygun mac bulundu. En iyi {len(shortlist_fids)} finalist icin gercek oranlar cekiliyor...")
-
     safe_pool = []
     value_pool = []
-    for fid in shortlist_fids:
-        if API_QUOTA["remaining"] is not None and API_QUOTA["remaining"] <= 4:
-            print("[KOTA KORUMA] Kalan hak kritik seviyede, oran taramasi erken sonlandirildi.")
-            break
+    live_matched_count = 0
+    fallback_odds_used = 0
+    processed_fids = set()
+
+    # En iyi adaylari sirala
+    priority_fids = []
+    max_len = max(len(safe_pre), len(value_pre))
+    for i in range(max_len):
+        if i < len(safe_pre) and safe_pre[i][1] not in processed_fids:
+            priority_fids.append(safe_pre[i][1])
+            processed_fids.add(safe_pre[i][1])
+        if i < len(value_pre) and value_pre[i][1] not in processed_fids:
+            priority_fids.append(value_pre[i][1])
+            processed_fids.add(value_pre[i][1])
+
+    for fid in priority_fids:
         info = evaluated[fid]
-        odds_resp = api_get("/odds", {"fixture": fid}, api_key)
-        m_odds = extract_all_market_odds(odds_resp)
+        m_odds = lookup_legal_odds_for_match(info["home"], info["away"], info["kickoff_ts"], legal_bulten)
+        is_live = len(m_odds) > 0
+        if is_live:
+            live_matched_count += 1
+        elif fallback_odds_used < max_fallback_odds and (API_QUOTA["remaining"] is None or API_QUOTA["remaining"] > 6):
+            odds_resp = api_get("/odds", {"fixture": fid}, api_key)
+            m_odds = extract_all_market_odds(odds_resp)
+            fallback_odds_used += 1
 
-        # Her macin en iyi 1 Saglam ve en iyi 1 Firsat acisini puana sok
-        best_safe_for_match = None
+        best_safe = None
         for ang in info["safe_angles"]:
-            sc = score_angle_for_coupon(ang, m_odds)
-            if sc and (best_safe_for_match is None or sc["final_score"] > best_safe_for_match["final_score"]):
-                best_safe_for_match = sc
-        if best_safe_for_match:
-            safe_pool.append(build_final_pick(info, best_safe_for_match, m_odds))
+            sc = score_angle_for_coupon(ang, m_odds, is_live_iddaa=is_live)
+            if sc and (best_safe is None or sc["final_score"] > best_safe["final_score"]):
+                best_safe = sc
+        if best_safe:
+            safe_pool.append(build_final_pick(info, best_safe, m_odds))
 
-        best_val_for_match = None
+        best_val = None
         for ang in info["value_angles"]:
-            sc = score_angle_for_coupon(ang, m_odds)
-            if sc and (best_val_for_match is None or sc["final_score"] > best_val_for_match["final_score"]):
-                best_val_for_match = sc
-        if best_val_for_match:
-            value_pool.append(build_final_pick(info, best_val_for_match, m_odds))
+            sc = score_angle_for_coupon(ang, m_odds, is_live_iddaa=is_live)
+            if sc and (best_val is None or sc["final_score"] > best_val["final_score"]):
+                best_val = sc
+        if best_val:
+            value_pool.append(build_final_pick(info, best_val, m_odds))
 
-        time.sleep(0.18)
+    print(f"[ORAN OZET] {len(evaluated)} adaydan {live_matched_count} mac canli Iddaa/Nesine ile eslesti, {fallback_odds_used} yedek /odds kullanildi.")
 
-    # 4b. Yedek havuz (ekstra API istegi harcamadan): Eger oran cekilen finalistlerden 3 Saglam veya
-    # 3 Firsat cikmadiysa, zaten taranmis diger adaylardan (model oraniyla) havuzu takviye et
-    checked_fids = set(shortlist_fids)
-    if len(safe_pool) < SAFE_COUPON_SIZE + 2:
-        for _, fid in safe_pre:
-            if fid in checked_fids:
-                continue
-            info = evaluated[fid]
-            for ang in info["safe_angles"]:
-                sc = score_angle_for_coupon(ang, {})
-                if sc:
-                    sc["final_score"] -= 3.0  # Gercek piyasa oranli maclar her zaman oncelikli kalsin
-                    safe_pool.append(build_final_pick(info, sc, {}))
-                    break
-            if len(safe_pool) >= SAFE_COUPON_SIZE + 4:
-                break
-
-    if len(value_pool) < VALUE_COUPON_SIZE + 2:
-        for _, fid in value_pre:
-            if fid in checked_fids:
-                continue
-            info = evaluated[fid]
-            for ang in info["value_angles"]:
-                sc = score_angle_for_coupon(ang, {})
-                if sc:
-                    sc["final_score"] -= 3.0
-                    value_pool.append(build_final_pick(info, sc, {}))
-                    break
-            if len(value_pool) >= VALUE_COUPON_SIZE + 4:
-                break
-
-    # 5. Iki ayri benzersiz kuponu sec
+    # 6. Iki ayri benzersiz kuponu sec
     safe_picks, value_picks = select_dual_coupons(safe_pool, value_pool)
     all_picks = safe_picks + value_picks
 
@@ -1402,12 +1571,11 @@ def run_pipeline():
         print("[UYARI] Kriterleri saglayan mac bulunamadi. Mevcut dosya korunuyor.", file=sys.stderr)
         return
 
-    # 6. Secilen maclar icin sakatlik + analiz
+    # 7. Secilen son maclar icin sakatlik + analiz
     for pick in all_picks:
         if fetch_injuries and (API_QUOTA["remaining"] is None or API_QUOTA["remaining"] > 3):
             inj = api_get("/injuries", {"fixture": pick["fixture_id"]}, api_key)
             enrich_injuries(pick, inj)
-            time.sleep(0.18)
         pick["analysis"] = build_rule_based_turkish_analysis(pick)
         u35_txt = f" | 3.5 Alt @{pick['metrics'].get('odd_under35')}" if pick["metrics"].get("odd_under35") else ""
         print(f"[SECILDI] [{pick['coupon_type'].upper():5s}] {pick['home']} - {pick['away']} ({pick['league']}) | {pick['pick']} @{pick['odds']} ({pick['odds_source']}) | Guven %{pick['confidence']} | EV {pick['ev_pct']:+}%{u35_txt}")
@@ -1416,11 +1584,12 @@ def run_pipeline():
 
     safe_total_odds = calc_total_odds(safe_picks)
     value_total_odds = calc_total_odds(value_picks)
+    odds_tag = "Canlı İddaa" if live_matched_count > 0 else "Yasal Oran"
 
     output = {
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
-        "engine": f"İkili Kupon • Yasal Oran ({scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"İkili Kupon • {odds_tag} ({scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "coupons": {
@@ -1437,7 +1606,6 @@ def run_pipeline():
                 "picks": value_picks,
             },
         },
-        # Eski arayuzle tam uyumluluk icin duz liste de korunur
         "picks": all_picks,
     }
 
