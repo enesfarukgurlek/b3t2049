@@ -38,6 +38,7 @@ TR_TZ = timezone(timedelta(hours=3))
 # =============================================================================
 SAFE1_COUPON_SIZE = 3
 SAFE2_COUPON_SIZE = 3
+SCORECARD_START_DATE = "2026-12-06"  # Bu tarihten onceki (or. 2026-12-05) kuponlar karneye islenmez
 
 # Birincil Havuz: Yalnizca 1. Ligler & UEFA Avrupa Kupalari (Daha istikrarli, 2. lig tuzagi yok)
 TIER1_LEAGUES = {
@@ -570,6 +571,8 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
         except Exception:
             history = []
 
+    # Yalnizca SCORECARD_START_DATE (2026-12-06) ve sonrasi kayitlari karne havuzunda tut
+    history = [e for e in history if isinstance(e, dict) and str(e.get("date") or "") >= SCORECARD_START_DATE]
     graded_dates = {entry.get("date") for entry in history}
 
     if os.path.exists(out_path):
@@ -578,7 +581,9 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
                 prev = json.load(f)
             prev_date = prev.get("date")
             prev_picks = prev.get("picks") or []
-            if prev_date and prev_date < today_iso and prev_date not in graded_dates and prev_picks:
+            if prev_date and prev_date < SCORECARD_START_DATE:
+                print(f"[KARNE] {prev_date} baslangic tarihinden ({SCORECARD_START_DATE}) once oldugu icin karneye islenmedi.")
+            elif prev_date and prev_date >= SCORECARD_START_DATE and prev_date < today_iso and prev_date not in graded_dates and prev_picks:
                 if API_QUOTA["remaining"] is None or API_QUOTA["remaining"] > 15:
                     ids = [str(p["fixture_id"]) for p in prev_picks if p.get("fixture_id")][:20]
                     if ids:
@@ -620,6 +625,7 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
                                 day_record["matches"].append({
                                     "match": f"{p.get('home')} - {p.get('away')}",
                                     "pick": p.get("pick"),
+                                    "odds": p.get("odds"),
                                     "score": f"{hg}-{ag}",
                                     "coupon": grp,
                                     "won": won
