@@ -101,17 +101,23 @@ MAX_PER_LEAGUE_SCAN = 3        # Her ligden en fazla 3 aday (genis cesitlilik)
 DEFAULT_MAX_ODDS_CHECK = 14    # Tam kotada en fazla 14 finalist icin gercek oran cekilir
 MAX_PER_LEAGUE_PICK = 2        # Toplam 2 kuponda ayni ligden en fazla 2 mac
 
-# Saglam Kupon Oran Bandi
-SAFE_MIN_ODDS = 1.20
-SAFE_MAX_ODDS = 1.58
-SAFE_SWEET_MIN = 1.25
-SAFE_SWEET_MAX = 1.48
+# Turkiye Yasal Bahis (Iddaa / Nesine / Bilyoner / Misli) Marj Kalibrasyonu
+# API-Football yalnizca yabanci sirketleri (~%5 marj) verir; Turkiye yasal bahis (~%13-14 marj)
+# oranlari yabanci piyasaya gore ortalama %9 daha dusuktur.
+IDDAA_GLOBAL_MULTIPLIER = 0.91   # Global piyasa oranindan yasal Iddaa karsiligi
+IDDAA_MODEL_PAYOUT = 0.86        # Model yedek orani icin yasal Iddaa geri odeme carpani
 
-# Firsat Kuponu Oran Bandi
-VALUE_MIN_ODDS = 1.62
-VALUE_MAX_ODDS = 2.55
-VALUE_SWEET_MIN = 1.72
-VALUE_SWEET_MAX = 2.25
+# Saglam Kupon Oran Bandi (Yasal Iddaa olceginde)
+SAFE_MIN_ODDS = 1.12
+SAFE_MAX_ODDS = 1.48
+SAFE_SWEET_MIN = 1.18
+SAFE_SWEET_MAX = 1.40
+
+# Firsat Kuponu Oran Bandi (Yasal Iddaa olceginde)
+VALUE_MIN_ODDS = 1.48
+VALUE_MAX_ODDS = 2.40
+VALUE_SWEET_MIN = 1.58
+VALUE_SWEET_MAX = 2.10
 
 # Canli API Kota Izleyici
 API_QUOTA = {
@@ -210,10 +216,13 @@ def compute_dynamic_budget(remaining_after_fixtures):
         odds_n = 9
         preds_n = max(10, usable - odds_n - total_target)
         return preds_n, odds_n, True
-    elif usable >= 14:
-        odds_n = 8
+    elif usable >= 10:
+        odds_n = min(6, max(4, usable // 3))
         preds_n = max(6, usable - odds_n)
         return preds_n, odds_n, False  # Dar kotada sakatlik istegini atla
+    elif remaining_after_fixtures >= 8:
+        # Cok dar gun sonu kotasinda bile en az 6 maci tahminle
+        return max(6, remaining_after_fixtures - 2), 0, False
     else:
         return 0, 0, False
 
@@ -468,8 +477,49 @@ def translate_form(form_str):
     return chars[-5:]
 
 
+def to_iddaa_odds(global_odd):
+    """Global (Bet365/Pinnacle) oranini Turkiye yasal bahis (Iddaa) marjina kalibre eder."""
+    o = safe_float(global_odd, 0.0)
+    if o <= 1.01:
+        return 1.02
+    calibrated = round(o * IDDAA_GLOBAL_MULTIPLIER, 2)
+    # Yasal oran her zaman global orandan kucuk ve en az 1.02 olmali
+    return max(1.02, min(round(o - 0.02, 2), calibrated))
+
+
 def estimate_fair_odd(prob):
-    return round(max(1.05, (1.0 / max(0.12, prob)) * 0.94), 2)
+    """Yasal Iddaa (~%86 payout) bazli tahmini oran."""
+    return round(max(1.03, (1.0 / max(0.12, prob)) * IDDAA_MODEL_PAYOUT), 2)
+
+
+def probe_turkish_legal_endpoints():
+    """
+    GitHub Actions sunucusundan Iddaa/Nesine resmi JSON uclarina erisim olup olmadigini
+    0 API-Football kredisiyle hizlica test edip loga yazar (asla hata verip botu durdurmaz).
+    """
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "tr-TR,tr;q=0.9",
+    }
+    endpoints = [
+        ("iddaa.com", "https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=0&version=0"),
+        ("nesine.com", "https://bulten.nesine.com/api/bulten/getprebultenfull"),
+    ]
+    for name, url in endpoints:
+        try:
+            r = requests.get(url, headers=headers, timeout=6)
+            snippet = ""
+            if r.status_code == 200:
+                try:
+                    js = r.json()
+                    if isinstance(js, dict):
+                        snippet = f"keys={list(js.keys())[:6]}"
+                except Exception:
+                    snippet = "non-json"
+            print(f"[YASAL ERISIM TESTI] {name} -> HTTP {r.status_code} {snippet}")
+        except Exception as e:
+            print(f"[YASAL ERISIM TESTI] {name} -> Erisim yok ({type(e).__name__})")
 
 
 def evaluate_fixture_dual_coupons(fixture, pred_payload):
@@ -627,82 +677,106 @@ def evaluate_fixture_dual_coupons(fixture, pred_payload):
     }
 
     # =========================================================================
-    # 1. SAGLAM KUPON ADAYLARI (Yuksek ihtimal, tamponlu, celiskisiz: 1.20-1.58)
+    # 1. SAGLAM KUPON ADAYLARI (Yuksek ihtimal + oynanabilir 1.22-1.52 bandina oncelik)
     # =========================================================================
-    if not is_volatile:
-        # 3.5 Alt (Kapali/kontrollu maclar icin altin tampon!)
-        if poiss["under35"] >= 0.75 and total_xg <= 2.35:
-            h2h_b = 3.5 if (h2h_count >= 3 and h2h_under35 >= 3) else 0.0
-            base_info["safe_angles"].append({
-                "coupon_type": "safe",
-                "pick": "3.5 Alt",
-                "pick_key": "under35",
-                "prob": poiss["under35"],
-                "confidence": int(round(min(89, poiss["under35"] * 100))),
-                "est_odds": estimate_fair_odd(poiss["under35"]),
-                "pre_score": round(poiss["under35"] * 100 + h2h_b + 2.5, 2),
-            })
+    vol_pen = -5.5 if is_volatile else 0.0
 
-        # 1.5 Ust (Gollu maclar icin yuksek guvenli tampon)
-        if poiss["over15"] >= 0.76 and total_xg >= 2.50:
-            h2h_b = 3.0 if (h2h_count >= 3 and h2h_over25 >= 2) else 0.0
-            base_info["safe_angles"].append({
-                "coupon_type": "safe",
-                "pick": "1.5 Üst",
-                "pick_key": "over15",
-                "prob": poiss["over15"],
-                "confidence": int(round(min(88, poiss["over15"] * 100))),
-                "est_odds": estimate_fair_odd(poiss["over15"]),
-                "pre_score": round(poiss["over15"] * 100 + h2h_b + 1.5, 2),
-            })
+    def safe_sweet_bonus(prob_val):
+        eo = estimate_fair_odd(prob_val)
+        if SAFE_SWEET_MIN <= eo <= SAFE_SWEET_MAX:
+            return 8.0
+        if SAFE_MIN_ODDS <= eo < SAFE_SWEET_MIN or SAFE_SWEET_MAX < eo <= SAFE_MAX_ODDS:
+            return 3.0
+        if eo < SAFE_MIN_ODDS:
+            return -12.0  # Asiri dusuk (1.03-1.10) oranlar shortlist'i tıkamasin
+        return 0.0
 
-        # 1X Cifte Sans (Evinde tutarli, formda takim; asiri dusuk 1.05'ler gercek oranla elenir)
-        if 0.68 <= poiss["dc1x"] <= 0.84 and h_form_pct >= 45:
-            form_b = 3.0 if h_form_pct >= a_form_pct + 10 else 0.0
-            base_info["safe_angles"].append({
-                "coupon_type": "safe",
-                "pick": "1X Çifte Şans",
-                "pick_key": "dc1x",
-                "prob": poiss["dc1x"],
-                "confidence": int(round(min(87, poiss["dc1x"] * 100))),
-                "est_odds": estimate_fair_odd(poiss["dc1x"]),
-                "pre_score": round(poiss["dc1x"] * 100 + form_b + 1.0, 2),
-            })
+    # 3.5 Alt (Kapali/kontrollu maclar icin altin tampon)
+    if poiss["under35"] >= 0.72 and total_xg <= 2.50:
+        h2h_b = 3.0 if (h2h_count >= 3 and h2h_under35 >= 3) else 0.0
+        base_info["safe_angles"].append({
+            "coupon_type": "safe",
+            "pick": "3.5 Alt",
+            "pick_key": "under35",
+            "prob": poiss["under35"],
+            "confidence": int(round(min(89, poiss["under35"] * 100))),
+            "est_odds": estimate_fair_odd(poiss["under35"]),
+            "pre_score": round(poiss["under35"] * 100 + h2h_b + safe_sweet_bonus(poiss["under35"]) + vol_pen + 2.0, 2),
+        })
 
-        # X2 Cifte Sans (Deplasmanda saglam takim)
-        if 0.67 <= poiss["dcx2"] <= 0.83 and a_form_pct >= 50:
-            form_b = 3.5 if a_form_pct >= h_form_pct + 10 else 0.0
-            base_info["safe_angles"].append({
-                "coupon_type": "safe",
-                "pick": "X2 Çifte Şans",
-                "pick_key": "dcx2",
-                "prob": poiss["dcx2"],
-                "confidence": int(round(min(86, poiss["dcx2"] * 100))),
-                "est_odds": estimate_fair_odd(poiss["dcx2"]),
-                "pre_score": round(poiss["dcx2"] * 100 + form_b + 1.5, 2),
-            })
+    # 1.5 Ust (Gollu maclar icin guvenli tampon)
+    if poiss["over15"] >= 0.72 and total_xg >= 2.35:
+        h2h_b = 2.5 if (h2h_count >= 3 and h2h_over25 >= 2) else 0.0
+        base_info["safe_angles"].append({
+            "coupon_type": "safe",
+            "pick": "1.5 Üst",
+            "pick_key": "over15",
+            "prob": poiss["over15"],
+            "confidence": int(round(min(88, poiss["over15"] * 100))),
+            "est_odds": estimate_fair_odd(poiss["over15"]),
+            "pre_score": round(poiss["over15"] * 100 + h2h_b + safe_sweet_bonus(poiss["over15"]) + vol_pen + 1.5, 2),
+        })
 
-        # Net MS 1 veya MS 2 (Gercek orani 1.25-1.58 bandinda kalan guclu favori)
-        if 0.63 <= poiss["ms1"] <= 0.78 and h_form_pct >= 60:
-            base_info["safe_angles"].append({
-                "coupon_type": "safe",
-                "pick": "MS 1",
-                "pick_key": "ms1",
-                "prob": poiss["ms1"],
-                "confidence": int(round(min(85, poiss["ms1"] * 100))),
-                "est_odds": estimate_fair_odd(poiss["ms1"]),
-                "pre_score": round(poiss["ms1"] * 100 + 3.0, 2),
-            })
-        if 0.62 <= poiss["ms2"] <= 0.77 and a_form_pct >= 65:
-            base_info["safe_angles"].append({
-                "coupon_type": "safe",
-                "pick": "MS 2",
-                "pick_key": "ms2",
-                "prob": poiss["ms2"],
-                "confidence": int(round(min(85, poiss["ms2"] * 100))),
-                "est_odds": estimate_fair_odd(poiss["ms2"]),
-                "pre_score": round(poiss["ms2"] * 100 + 3.5, 2),
-            })
+    # 2.5 Alt (Cok dusuk gol beklentili maclarda saglam secim)
+    if poiss["under25"] >= 0.64 and total_xg <= 2.05:
+        h2h_b = 3.0 if (h2h_count >= 3 and h2h_over25 <= 1) else 0.0
+        base_info["safe_angles"].append({
+            "coupon_type": "safe",
+            "pick": "2.5 Alt",
+            "pick_key": "under25",
+            "prob": poiss["under25"],
+            "confidence": int(round(min(84, poiss["under25"] * 100))),
+            "est_odds": estimate_fair_odd(poiss["under25"]),
+            "pre_score": round(poiss["under25"] * 100 + h2h_b + safe_sweet_bonus(poiss["under25"]) + vol_pen + 2.0, 2),
+        })
+
+    # 1X Cifte Sans (Evinde tutarli takim)
+    if 0.65 <= poiss["dc1x"] <= 0.85 and h_form_pct >= 40:
+        form_b = 3.0 if h_form_pct >= a_form_pct + 10 else 0.0
+        base_info["safe_angles"].append({
+            "coupon_type": "safe",
+            "pick": "1X Çifte Şans",
+            "pick_key": "dc1x",
+            "prob": poiss["dc1x"],
+            "confidence": int(round(min(87, poiss["dc1x"] * 100))),
+            "est_odds": estimate_fair_odd(poiss["dc1x"]),
+            "pre_score": round(poiss["dc1x"] * 100 + form_b + safe_sweet_bonus(poiss["dc1x"]) + vol_pen + 1.5, 2),
+        })
+
+    # X2 Cifte Sans (Deplasmanda saglam takim)
+    if 0.65 <= poiss["dcx2"] <= 0.85 and a_form_pct >= 45:
+        form_b = 3.5 if a_form_pct >= h_form_pct + 10 else 0.0
+        base_info["safe_angles"].append({
+            "coupon_type": "safe",
+            "pick": "X2 Çifte Şans",
+            "pick_key": "dcx2",
+            "prob": poiss["dcx2"],
+            "confidence": int(round(min(86, poiss["dcx2"] * 100))),
+            "est_odds": estimate_fair_odd(poiss["dcx2"]),
+            "pre_score": round(poiss["dcx2"] * 100 + form_b + safe_sweet_bonus(poiss["dcx2"]) + vol_pen + 2.0, 2),
+        })
+
+    # Net MS 1 veya MS 2 (Oran 1.24-1.60 bandindaki guclu favori)
+    if 0.60 <= poiss["ms1"] <= 0.78 and h_form_pct >= 55:
+        base_info["safe_angles"].append({
+            "coupon_type": "safe",
+            "pick": "MS 1",
+            "pick_key": "ms1",
+            "prob": poiss["ms1"],
+            "confidence": int(round(min(85, poiss["ms1"] * 100))),
+            "est_odds": estimate_fair_odd(poiss["ms1"]),
+            "pre_score": round(poiss["ms1"] * 100 + safe_sweet_bonus(poiss["ms1"]) + vol_pen + 3.0, 2),
+        })
+    if 0.60 <= poiss["ms2"] <= 0.78 and a_form_pct >= 55:
+        base_info["safe_angles"].append({
+            "coupon_type": "safe",
+            "pick": "MS 2",
+            "pick_key": "ms2",
+            "prob": poiss["ms2"],
+            "confidence": int(round(min(85, poiss["ms2"] * 100))),
+            "est_odds": estimate_fair_odd(poiss["ms2"]),
+            "pre_score": round(poiss["ms2"] * 100 + safe_sweet_bonus(poiss["ms2"]) + vol_pen + 3.5, 2),
+        })
 
     # =========================================================================
     # 2. FIRSAT / DEGER KUPONU ADAYLARI (1.62 - 2.55, Alt/Ust + KG + Taraf!)
@@ -903,7 +977,16 @@ def extract_all_market_odds(odds_resp):
     if btts_n:
         result["btts_no"] = btts_n
 
-    return result
+    # Tum yabanci piyasa oranlarini Turkiye yasal bahis (Iddaa) olcegine kalibre et
+    legal_result = {k: to_iddaa_odds(v) for k, v in result.items()}
+
+    # Yasal olcekte de Cifte Sans < MS matematiksel tutarliligini koru
+    if "dc1x" in legal_result and "ms1" in legal_result and legal_result["dc1x"] >= legal_result["ms1"]:
+        legal_result["dc1x"] = max(1.02, round(legal_result["ms1"] - 0.06, 2))
+    if "dcx2" in legal_result and "ms2" in legal_result and legal_result["dcx2"] >= legal_result["ms2"]:
+        legal_result["dcx2"] = max(1.02, round(legal_result["ms2"] - 0.06, 2))
+
+    return legal_result
 
 
 def score_angle_for_coupon(angle, market_odds_dict):
@@ -930,11 +1013,11 @@ def score_angle_for_coupon(angle, market_odds_dict):
     prob = angle["prob"]
     ev_pct = round(((prob * odd) - 1.0) * 100.0, 1)
 
-    # Piyasa orani modele gore asiri dusukse (-%14 alti) ele
-    if src == "piyasa" and ev_pct < -14.0:
+    # Yasal Iddaa marji (~%13-14) dusuldugu icin yalnizca asiri dusuk (-%18 alti) oranlari ele
+    if src == "piyasa" and ev_pct < -18.0:
         return None
 
-    sweet_bonus = 4.0 if (sweet_min <= odd <= sweet_max) else 0.0
+    sweet_bonus = (8.0 if ctype == "safe" else 4.5) if (sweet_min <= odd <= sweet_max) else 0.0
     if ctype == "safe":
         # Saglam kuponda olasilik agirlikli + hafif EV bonusu
         ev_bonus = max(-6.0, min(10.0, ev_pct * 0.6))
@@ -1172,7 +1255,8 @@ def run_pipeline():
         print(f"[ATLANDI] {today_iso} gunu icin sabah bulteni zaten guncel. API kotasi korundu.")
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) Ikili Kupon Motoru ({SAFE_COUPON_SIZE} Saglam + {VALUE_COUPON_SIZE} Firsat)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) Ikili Kupon Motoru ({SAFE_COUPON_SIZE} Saglam + {VALUE_COUPON_SIZE} Firsat | Yasal Oran Olcegi)...")
+    probe_turkish_legal_endpoints()
 
     # 1. Gunun fiksturu (1 API istegi)
     fixtures = api_get("/fixtures", {"date": today_iso, "timezone": "Europe/Istanbul"}, api_key)
@@ -1279,6 +1363,37 @@ def run_pipeline():
 
         time.sleep(0.18)
 
+    # 4b. Yedek havuz (ekstra API istegi harcamadan): Eger oran cekilen finalistlerden 3 Saglam veya
+    # 3 Firsat cikmadiysa, zaten taranmis diger adaylardan (model oraniyla) havuzu takviye et
+    checked_fids = set(shortlist_fids)
+    if len(safe_pool) < SAFE_COUPON_SIZE + 2:
+        for _, fid in safe_pre:
+            if fid in checked_fids:
+                continue
+            info = evaluated[fid]
+            for ang in info["safe_angles"]:
+                sc = score_angle_for_coupon(ang, {})
+                if sc:
+                    sc["final_score"] -= 3.0  # Gercek piyasa oranli maclar her zaman oncelikli kalsin
+                    safe_pool.append(build_final_pick(info, sc, {}))
+                    break
+            if len(safe_pool) >= SAFE_COUPON_SIZE + 4:
+                break
+
+    if len(value_pool) < VALUE_COUPON_SIZE + 2:
+        for _, fid in value_pre:
+            if fid in checked_fids:
+                continue
+            info = evaluated[fid]
+            for ang in info["value_angles"]:
+                sc = score_angle_for_coupon(ang, {})
+                if sc:
+                    sc["final_score"] -= 3.0
+                    value_pool.append(build_final_pick(info, sc, {}))
+                    break
+            if len(value_pool) >= VALUE_COUPON_SIZE + 4:
+                break
+
     # 5. Iki ayri benzersiz kuponu sec
     safe_picks, value_picks = select_dual_coupons(safe_pool, value_pool)
     all_picks = safe_picks + value_picks
@@ -1305,21 +1420,19 @@ def run_pipeline():
     output = {
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
-        "engine": f"İkili Kupon Motoru ({scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"İkili Kupon • Yasal Oran ({scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "coupons": {
             "safe": {
                 "title": "SAĞLAM KUPON",
                 "subtitle": "Yüksek ihtimalli tamponlu seçimler (3.5 Alt / 1.5 Üst / ÇS)",
-                "budget_share": 70,
                 "total_odds": safe_total_odds,
                 "picks": safe_picks,
             },
             "value": {
                 "title": "FIRSAT KUPONU",
                 "subtitle": "İstatistiksel değerli (+EV) Alt/Üst, KG ve taraf seçimleri",
-                "budget_share": 30,
                 "total_odds": value_total_odds,
                 "picks": value_picks,
             },
