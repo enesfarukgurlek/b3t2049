@@ -1,8 +1,7 @@
-name: KUPON-2049 Gunluk 6 Mac Analizi
+name: KUPON-2049 Gunluk 2 Kupon Analizi
 
 on:
   schedule:
-    # GitHub Actions :00 dakikalarinda yogunluktan atlayabildigi icin :17 ve :47 kullanilir
     # 07:17 UTC = 10:17 Turkiye saati (ana tarama)
     - cron: '17 7 * * *'
     # 07:47 UTC = 10:47 Turkiye saati (yedek tarama - 10:17 basarili olduysa API harcamadan cikar)
@@ -28,7 +27,7 @@ jobs:
       - name: Bagimliliklari yukle
         run: pip install -r requirements.txt
 
-      - name: Gunluk 6 maci analiz et
+      - name: Gunluk 2 kuponu analiz et
         env:
           API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -39,10 +38,10 @@ jobs:
         run: |
           git config user.name "KUPON-2049 Bot"
           git config user.email "bot@kupon2049.local"
-          git add data/gunun-maclari.json
+          git add data/
           if git diff --staged --quiet; then
             echo "Degisiklik yok."
           else
-            git commit -m "chore: gunluk 6 mac analizi guncellendi ($(date -u +'%Y-%m-%d %H:%M'))"
+            git commit -m "chore: gunluk 2 kupon analizi guncellendi ($(date -u +'%Y-%m-%d %H:%M'))"
             git push
           fi
