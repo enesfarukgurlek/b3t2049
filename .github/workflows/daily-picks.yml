@@ -1,11 +1,14 @@
-name: KUPON-2049 Gunluk 3 Mac Analizi
+name: KUPON-2049 Gunluk 6 Mac Analizi
 
 on:
   schedule:
-    # Her sabah Turkiye saati ile 10:00 (07:00 UTC) otomatik calisir
-    - cron: '0 7 * * *'
+    # GitHub Actions :00 dakikalarinda yogunluktan atlayabildigi icin :17 ve :47 kullanilir
+    # 07:17 UTC = 10:17 Turkiye saati (ana tarama)
+    - cron: '17 7 * * *'
+    # 07:47 UTC = 10:47 Turkiye saati (yedek tarama - 10:17 basarili olduysa API harcamadan cikar)
+    - cron: '47 7 * * *'
   workflow_dispatch:
-    # GitHub Actions sayfasindan "Run workflow" diyerek istedigin zaman elle calistirabilirsin
+    # Actions ekranindan "Run workflow" diyerek istedigin zaman elle calistirabilirsin
 
 permissions:
   contents: write
@@ -25,10 +28,11 @@ jobs:
       - name: Bagimliliklari yukle
         run: pip install -r requirements.txt
 
-      - name: Gunluk 3 maci analiz et
+      - name: Gunluk 6 maci analiz et
         env:
           API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
         run: python analyze_matches.py
 
       - name: Sonuclari yayinla
@@ -39,6 +43,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "Degisiklik yok."
           else
-            git commit -m "chore: gunluk 3 mac analizi guncellendi ($(date -u +'%Y-%m-%d'))"
+            git commit -m "chore: gunluk 6 mac analizi guncellendi ($(date -u +'%Y-%m-%d %H:%M'))"
             git push
           fi
