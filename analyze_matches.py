@@ -47,8 +47,8 @@ PRIORITY_LEAGUES = {
     206: 78,   # Turkiye Kupasi
 }
 
-MAX_CANDIDATES = 8   # Gunluk 100 istek limitini korumak icin en iyi 8 aday derin taranir
-TOP_PICKS_COUNT = 3
+MAX_CANDIDATES = 14   # Gunluk 100 istek limitini korumak icin en iyi 8 aday derin taranir
+TOP_PICKS_COUNT = 6
 
 
 def safe_float(val, default=0.0):
@@ -433,7 +433,7 @@ def maybe_polish_with_gemini(picks, gemini_key):
         })
 
     prompt = (
-        "Aşağıdaki 3 futbol maçının istatistiklerine bakarak her maç için EN FAZLA 2-3 kısa cümlelik, "
+        "Aşağıdaki 6 futbol maçının istatistiklerine bakarak her maç için EN FAZLA 2-3 kısa cümlelik, "
         "abartısız, tamamen verilere dayalı Türkçe taktik analiz yaz. Kesin kazanır veya banko gibi ifadeler kullanma. "
         "Sadece geçerli bir JSON dizisi döndür: [{\"index\": 0, \"analysis\": \"...\"}, ...].\n\n"
         + json.dumps(compact, ensure_ascii=False)
