@@ -1,0 +1,44 @@
+name: KUPON-2049 Gunluk 3 Mac Analizi
+
+on:
+  schedule:
+    # Her sabah Turkiye saati ile 10:00 (07:00 UTC) otomatik calisir
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+    # GitHub Actions sayfasindan "Run workflow" diyerek istedigin zaman elle calistirabilirsin
+
+permissions:
+  contents: write
+
+jobs:
+  analyze-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Bagimliliklari yukle
+        run: pip install -r requirements.txt
+
+      - name: Gunluk 3 maci analiz et
+        env:
+          API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python analyze_matches.py
+
+      - name: Sonuclari yayinla
+        run: |
+          git config user.name "KUPON-2049 Bot"
+          git config user.email "bot@kupon2049.local"
+          git add data/gunun-maclari.json
+          if git diff --staged --quiet; then
+            echo "Degisiklik yok."
+          else
+            git commit -m "chore: gunluk 3 mac analizi guncellendi ($(date -u +'%Y-%m-%d'))"
+            git push
+          fi
