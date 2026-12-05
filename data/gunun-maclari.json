@@ -1,6 +1,6 @@
 {
   "date": "2026-12-05",
-  "updated_at": "05.12.2026 04:52",
+  "updated_at": "05.12.2026 05:55",
   "engine": "API-Football v3 + Poisson/Form Modeli",
   "scanned_matches": 1013,
   "picks": [
@@ -51,13 +51,8 @@
         "home_goals_avg": 2.9,
         "away_goals_avg": 2.0
       },
-      "injuries": [
-        "O. Ba (Başakşehir - Inactive)",
-        "E. Bayram (Başakşehir - Inactive)",
-        "A. Fayzullaev (Başakşehir - Injury)",
-        "H. Gureler (Başakşehir - Inactive)"
-      ],
-      "analysis": "Başakşehir son 5 maçta %80 form grafiğiyle Fenerbahçe karşısında momentum üstünlüğüne sahip. Ev/deplasman gol ortalamaları ve Poisson modeli maçta 2.23 - 1.66 (toplam 3.89 xG) bandına işaret ediyor. 2.5 Üst olasılığı %74, KG Var olasılığı %71 seviyesinde; hücum aksiyonlarının öne çıkması bekleniyor. Son 5 karşılaşmada maç başı 3.2 gol ortalaması yakalandı. Eksikler: O. Ba (Başakşehir - Inactive), E. Bayram (Başakşehir - Inactive)."
+      "injuries": [],
+      "analysis": "Başakşehir son 5 maçta %80 form grafiğiyle Fenerbahçe karşısında momentum üstünlüğüne sahip. Ev/deplasman gol ortalamaları ve Poisson modeli maçta 2.23 - 1.66 (toplam 3.89 xG) bandına işaret ediyor. 2.5 Üst olasılığı %74, KG Var olasılığı %71 seviyesinde; hücum aksiyonlarının öne çıkması bekleniyor. Son 5 karşılaşmada maç başı 3.2 gol ortalaması yakalandı."
     },
     {
       "fixture_id": 1557503,
@@ -158,6 +153,156 @@
       },
       "injuries": [],
       "analysis": "Amed son 5 maçta %60 form grafiğiyle Alanyaspor karşısında momentum üstünlüğüne sahip. Ev/deplasman gol ortalamaları ve Poisson modeli maçta 2.72 - 0.92 (toplam 3.64 xG) bandına işaret ediyor. 1-X-2 dağılımında %66 / %24 / %10 dengesiyle 'MS 1' en tutarlı seçenek görünüyor. Son 3 karşılaşmada maç başı 3.67 gol ortalaması yakalandı."
+    },
+    {
+      "fixture_id": 1557502,
+      "league": "Premier League (England)",
+      "league_priority": 96,
+      "kickoff": "18:00",
+      "home": "Leeds",
+      "away": "Ipswich",
+      "pick": "1X Çifte Şans",
+      "pick_key": "dc1x",
+      "confidence": 88,
+      "risk": "Düşük Risk",
+      "odds": 1.15,
+      "odds_source": "model",
+      "score_rank": 76.55,
+      "metrics": {
+        "xg_home": 2.17,
+        "xg_away": 0.84,
+        "home_form": [
+          "M",
+          "G",
+          "G",
+          "G",
+          "M"
+        ],
+        "away_form": [
+          "B",
+          "M",
+          "M",
+          "B",
+          "M"
+        ],
+        "home_form_pct": 60,
+        "away_form_pct": 13,
+        "home_att_pct": 80,
+        "away_att_pct": 50,
+        "home_def_pct": 50,
+        "away_def_pct": 0,
+        "prob_ms1": 62,
+        "prob_msx": 28,
+        "prob_ms2": 9,
+        "prob_over25": 57,
+        "prob_btts": 50,
+        "h2h_avg_goals": 3.8,
+        "h2h_count": 5,
+        "home_goals_avg": 1.7,
+        "away_goals_avg": 1.3
+      },
+      "injuries": [],
+      "analysis": "Leeds son 5 maçta %60 form grafiğiyle Ipswich karşısında momentum üstünlüğüne sahip. Ev/deplasman gol ortalamaları ve Poisson modeli maçta 2.17 - 0.84 (toplam 3.01 xG) bandına işaret ediyor. 1-X-2 dağılımında %62 / %28 / %9 dengesiyle '1X Çifte Şans' en tutarlı seçenek görünüyor. Son 5 karşılaşmada maç başı 3.8 gol ortalaması yakalandı."
+    },
+    {
+      "fixture_id": 1557500,
+      "league": "Premier League (England)",
+      "league_priority": 96,
+      "kickoff": "15:30",
+      "home": "Chelsea",
+      "away": "Liverpool",
+      "pick": "KG Var",
+      "pick_key": "btts_yes",
+      "confidence": 62,
+      "risk": "Orta Risk",
+      "odds": 1.51,
+      "odds_source": "model",
+      "score_rank": 73.22,
+      "metrics": {
+        "xg_home": 1.34,
+        "xg_away": 1.9,
+        "home_form": [
+          "G",
+          "M",
+          "M",
+          "M",
+          "G"
+        ],
+        "away_form": [
+          "M",
+          "G",
+          "G",
+          "B",
+          "G"
+        ],
+        "home_form_pct": 40,
+        "away_form_pct": 67,
+        "home_att_pct": 70,
+        "away_att_pct": 100,
+        "home_def_pct": 10,
+        "away_def_pct": 60,
+        "prob_ms1": 22,
+        "prob_msx": 29,
+        "prob_ms2": 49,
+        "prob_over25": 62,
+        "prob_btts": 62,
+        "h2h_avg_goals": 2.8,
+        "h2h_count": 5,
+        "home_goals_avg": 2.3,
+        "away_goals_avg": 1.8
+      },
+      "injuries": [],
+      "analysis": "Liverpool son haftalarda %67 form puanıyla ev sahibine göre daha diri geliyor. Ev/deplasman gol ortalamaları ve Poisson modeli maçta 1.34 - 1.9 (toplam 3.24 xG) bandına işaret ediyor. 2.5 Üst olasılığı %62, KG Var olasılığı %62 seviyesinde; hücum aksiyonlarının öne çıkması bekleniyor. Son 5 karşılaşmada maç başı 2.8 gol ortalaması yakalandı."
+    },
+    {
+      "fixture_id": 1557497,
+      "league": "Premier League (England)",
+      "league_priority": 96,
+      "kickoff": "18:00",
+      "home": "Aston Villa",
+      "away": "Crystal Palace",
+      "pick": "2.5 Üst",
+      "pick_key": "over25",
+      "confidence": 62,
+      "risk": "Orta Risk",
+      "odds": 1.53,
+      "odds_source": "model",
+      "score_rank": 72.37,
+      "metrics": {
+        "xg_home": 2.16,
+        "xg_away": 1.05,
+        "home_form": [
+          "B",
+          "B",
+          "B",
+          "B",
+          "G"
+        ],
+        "away_form": [
+          "M",
+          "M",
+          "M",
+          "M",
+          "M"
+        ],
+        "home_form_pct": 47,
+        "away_form_pct": 0,
+        "home_att_pct": 90,
+        "away_att_pct": 60,
+        "home_def_pct": 20,
+        "away_def_pct": 0,
+        "prob_ms1": 57,
+        "prob_msx": 28,
+        "prob_ms2": 15,
+        "prob_over25": 62,
+        "prob_btts": 57,
+        "h2h_avg_goals": 3.0,
+        "h2h_count": 5,
+        "home_goals_avg": 1.1,
+        "away_goals_avg": 0.9
+      },
+      "injuries": [],
+      "analysis": "Aston Villa son 5 maçta %47 form grafiğiyle Crystal Palace karşısında momentum üstünlüğüne sahip. Ev/deplasman gol ortalamaları ve Poisson modeli maçta 2.16 - 1.05 (toplam 3.21 xG) bandına işaret ediyor. 2.5 Üst olasılığı %62, KG Var olasılığı %57 seviyesinde; hücum aksiyonlarının öne çıkması bekleniyor. Son 5 karşılaşmada maç başı 3.0 gol ortalaması yakalandı."
     }
   ]
 }
