@@ -1,0 +1,52 @@
+[
+  {
+    "date": "2026-12-07",
+    "mode": "dual_safe",
+    "safe_won": 1,
+    "safe_total": 3,
+    "value_won": 1,
+    "value_total": 2,
+    "matches": [
+      {
+        "match": "Sepsi OSK Sfantu Gheorghe - Corvinul Hunedoara",
+        "pick": "3.5 Alt",
+        "odds": 1.14,
+        "score": "0-2",
+        "coupon": "safe1",
+        "won": true
+      },
+      {
+        "match": "OFK Beograd - Cukaricki",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.17,
+        "score": "3-0",
+        "coupon": "safe1",
+        "won": false
+      },
+      {
+        "match": "Jong PSV U21 - De Graafschap",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.16,
+        "score": "3-1",
+        "coupon": "safe1",
+        "won": false
+      },
+      {
+        "match": "Fatih Karagümrük - Vanspor FK",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.28,
+        "score": "3-1",
+        "coupon": "safe2",
+        "won": false
+      },
+      {
+        "match": "Viborg - Sonderjyske",
+        "pick": "MS 1",
+        "odds": 1.28,
+        "score": "2-0",
+        "coupon": "safe2",
+        "won": true
+      }
+    ]
+  }
+]
