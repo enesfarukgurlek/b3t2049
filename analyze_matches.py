@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.1 - Temkinli Agir Favori Terfisi + Tam Akilli Filtre)
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.3 - Akilli KG Var (BTTS) Entegrasyonu + 2x3 Saglam Motor)
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -79,21 +79,27 @@ TR_EU_TIER1_LEAGUES = {
     286: 84,   # Serbia Super Liga
 }
 
-# 2. YEDEK: Avrupa 2. Ligleri & Ulusal Kupalar (Sadece TR+Avrupa 1. Lig < 14 macsa devreye girer)
+# 2. YEDEK: Turkiye 1. Lig & Avrupa 2. Ligleri / Kupalar (TR+Avrupa 1. Lig < 26 macsa devreye girer)
 TR_EU_TIER2_LEAGUES = {
-    40: 78,    # England Championship
-    79: 77,    # Germany 2. Bundesliga
-    136: 77,   # Italy Serie B
-    141: 77,   # Spain La Liga 2
-    62: 76,    # France Ligue 2
-    204: 76,   # Turkiye 1. Lig
-    45: 77,    # FA Cup
-    48: 75,    # EFL Cup
-    143: 77,   # Copa del Rey
-    137: 77,   # Coppa Italia
-    81: 77,    # DFB Pokal
-    66: 75,    # Coupe de France
-    206: 77,   # Turkiye Kupasi
+    204: 84,   # Turkiye 1. Lig
+    40: 82,    # England Championship
+    89: 80,    # Netherlands Eerste Divisie (Hollanda 1. Lig)
+    79: 79,    # Germany 2. Bundesliga
+    136: 79,   # Italy Serie B
+    141: 79,   # Spain La Liga 2
+    62: 78,    # France Ligue 2
+    95: 77,    # Liga Portugal 2
+    41: 76,    # England League One
+    145: 76,   # Belgium Challenger Pro League
+    271: 76,   # Hungary NB I
+    172: 75,   # Bulgaria First League
+    45: 78,    # FA Cup
+    48: 76,    # EFL Cup
+    143: 78,   # Copa del Rey
+    137: 78,   # Coppa Italia
+    81: 78,    # DFB Pokal
+    66: 76,    # Coupe de France
+    206: 78,   # Turkiye Kupasi
 }
 
 # 3. ACIL YEDEK: Amerika & Asya-Pasifik (YALNIZCA o gun TR+Avrupa bulteninde < 8 uygun mac varsa!)
@@ -135,6 +141,23 @@ CONTROLLED_UNDER_LEAGUES = {
     128,  # Argentina Liga Profesional
 }
 
+# KG Var (Karsilikli Gol) icin acik ve hucum odakli ligler (bonus)
+HIGH_BTTS_LEAGUES = {
+    88,   # Eredivisie
+    89,   # Netherlands Eerste Divisie
+    78,   # Bundesliga
+    79,   # 2. Bundesliga
+    218,  # Austrian Bundesliga
+    207,  # Swiss Super League
+    103,  # Norwegian Eliteserien
+    39,   # Premier League
+    203,  # Turkiye Super Lig
+    144,  # Belgian Pro League
+    119,  # Danish Superliga
+    253,  # MLS
+    188,  # Australia A-League
+}
+
 # Fikstur yogunlugu / rotasyon taramasinda izlenecek UEFA & Kupa ligleri
 UEFA_AND_CUP_LEAGUES = {2, 3, 848, 45, 48, 143, 137, 81, 66, 206, 13}
 
@@ -152,15 +175,22 @@ IDDAA_GLOBAL_MULTIPLIER = 0.91
 IDDAA_MODEL_PAYOUT = 0.86
 IDDAA_PAYOUT_FOR_IMPLIED = 0.87
 
-# Saglam Kupon Yasal Oran Bandi (Temkinli aralik: olu <1.15 oranlar yine kapali)
-SAFE_MIN_ODDS = 1.15
-SAFE_MAX_ODDS = 1.58
+# Saglam Kupon Yasal Oran Bandi (Temkinli aralik: olu <1.14 oranlar kapali)
+SAFE_MIN_ODDS = 1.14
+SAFE_MAX_ODDS = 1.60
 SAFE_SWEET_MIN = 1.20
-SAFE_SWEET_MAX = 1.46
+SAFE_SWEET_MAX = 1.48
+
+# KG Var (BTTS) Ozel Yasal Oran Bandi (Yasal Iddaa'da en guclu KG Var maclari 1.32-1.72 bandindadir)
+BTTS_MIN_ODDS = 1.28
+BTTS_MAX_ODDS = 1.72
+BTTS_SWEET_MIN = 1.36
+BTTS_SWEET_MAX = 1.64
+BTTS_MIN_MARKET_TRUE_PROB = 0.50
 
 # Piyasa Uyum Kilidi (Anti-Tuzak)
 MAX_MODEL_OVERCONFIDENCE = 0.13
-MIN_MARKET_TRUE_PROB = 0.56
+MIN_MARKET_TRUE_PROB = 0.54
 
 # API-Football Kayan Pencere Hiz Limiti (10 istek/dk -> guvenli 9 istek / 63 sn)
 MAX_REQ_PER_WINDOW = 9
@@ -402,6 +432,14 @@ def _parse_iddaa_events(events):
                 elif sov in ("3.5", "3.50") and "under35" not in odds:
                     if o_alt:
                         odds["under35"] = round(o_alt, 2)
+            # 5) Mac Sonucu & 1.5 Ust kombine marketi (bultende varsa dogrudan al)
+            elif len(ordered_odds) >= 4 and sov in ("1.5", "1.50"):
+                for k_name, ov in by_name.items():
+                    kn = k_name.replace(" ", "")
+                    if kn in ("1veüst", "1veust", "1&üst", "1&ust", "1/üst", "1/ust") and "ms1_over15" not in odds:
+                        odds["ms1_over15"] = round(ov, 2)
+                    elif kn in ("2veüst", "2veust", "2&üst", "2&ust", "2/üst", "2/ust") and "ms2_over15" not in odds:
+                        odds["ms2_over15"] = round(ov, 2)
 
         if "ms1" in odds and "msx" in odds:
             derived_1x = round(max(1.02, (1.0 / ((1.0 / odds["ms1"]) + (1.0 / odds["msx"])))), 2)
@@ -411,15 +449,6 @@ def _parse_iddaa_events(events):
             derived_x2 = round(max(1.02, (1.0 / ((1.0 / odds["ms2"]) + (1.0 / odds["msx"])))), 2)
             if "dcx2" not in odds or odds["dcx2"] >= odds["ms2"]:
                 odds["dcx2"] = min(round(odds["ms2"] - 0.04, 2), derived_x2)
-
-            # 5) Mac Sonucu & 1.5 Ust kombine marketi (bultende varsa dogrudan al)
-            elif len(ordered_odds) >= 4 and sov in ("1.5", "1.50"):
-                for k_name, ov in by_name.items():
-                    kn = k_name.replace(" ", "")
-                    if kn in ("1veüst", "1veust", "1&üst", "1&ust", "1/üst", "1/ust") and "ms1_over15" not in odds:
-                        odds["ms1_over15"] = round(ov, 2)
-                    elif kn in ("2veüst", "2veust", "2&üst", "2&ust", "2/üst", "2/ust") and "ms2_over15" not in odds:
-                        odds["ms2_over15"] = round(ov, 2)
 
         if "under35" in odds and "under25" in odds and odds["under35"] >= odds["under25"]:
             odds.pop("under35", None)
@@ -700,6 +729,11 @@ def evaluate_pick_outcome(pick_key, hg, ag):
 
 
 def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
+    """
+    Onceki gunun mac sonuclarini API-Football Free Plan uyumlu /fixtures?date={prev_date}
+    cagrisiyla (tek kredi!) ceker, hem gecmis-karne.json dosyasina yazar hem de
+    gunun-maclari.json icine gomulmek uzere dondurur.
+    """
     history = []
     if os.path.exists(karne_path):
         try:
@@ -710,28 +744,41 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
         except Exception:
             history = []
 
-    history = [e for e in history if isinstance(e, dict) and str(e.get("date") or "") >= SCORECARD_START_DATE]
-    graded_dates = {entry.get("date") for entry in history}
-
+    prev = None
     if os.path.exists(out_path):
         try:
             with open(out_path, "r", encoding="utf-8") as f:
                 prev = json.load(f)
+        except Exception:
+            prev = None
+
+    # Eger gecmis-karne.json henuz git'e eklenmediyse onceki gunun-maclari.json icindeki gecmisi koru
+    if not history and isinstance(prev, dict) and isinstance(prev.get("scorecard_history"), list):
+        history = list(prev.get("scorecard_history") or [])
+
+    history = [e for e in history if isinstance(e, dict) and str(e.get("date") or "") >= SCORECARD_START_DATE]
+    graded_dates = {entry.get("date") for entry in history}
+
+    if isinstance(prev, dict):
+        try:
             prev_date = prev.get("date")
             prev_picks = prev.get("picks") or []
             if prev_date and prev_date < SCORECARD_START_DATE:
                 print(f"[KARNE] {prev_date} baslangic tarihinden ({SCORECARD_START_DATE}) once oldugu icin karneye islenmedi.")
             elif prev_date and prev_date >= SCORECARD_START_DATE and prev_date < today_iso and prev_date not in graded_dates and prev_picks:
                 if API_QUOTA["remaining"] is None or API_QUOTA["remaining"] > 15:
-                    ids = [str(p["fixture_id"]) for p in prev_picks if p.get("fixture_id")][:20]
-                    if ids:
-                        fx_list = api_get("/fixtures", {"ids": "-".join(ids)}, api_key)
+                    target_ids = {p.get("fixture_id") for p in prev_picks if p.get("fixture_id")}
+                    if target_ids:
+                        # Free planda %100 calisan date parametresiyle onceki gunun tum biten maclarini tek istekte cek
+                        fx_list = api_get("/fixtures", {"date": prev_date, "timezone": "Europe/Istanbul"}, api_key)
                         score_map = {}
                         for fx in fx_list:
                             fid = (fx.get("fixture") or {}).get("id")
+                            if fid not in target_ids:
+                                continue
                             st = ((fx.get("fixture") or {}).get("status") or {}).get("short")
                             goals = fx.get("goals") or {}
-                            if fid and st in ("FT", "AET", "PEN") and isinstance(goals.get("home"), int) and isinstance(goals.get("away"), int):
+                            if st in ("FT", "AET", "PEN") and isinstance(goals.get("home"), int) and isinstance(goals.get("away"), int):
                                 score_map[fid] = (goals["home"], goals["away"])
 
                         if score_map:
@@ -774,11 +821,13 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
                                 with open(karne_path, "w", encoding="utf-8") as f:
                                     json.dump(history, f, ensure_ascii=False, indent=2)
                                 print(f"[KARNE] {prev_date} sonuclari islendi: S1 {day_record['safe_won']}/{day_record['safe_total']} | S2 {day_record['value_won']}/{day_record['value_total']}")
+                        else:
+                            print(f"[KARNE] {prev_date} icin bitmis skor eslesmedi (maclar henuz sonuclanmamis olabilir).")
         except Exception as e:
             print(f"[BILGI] Karne guncelleme atlandi: {e}")
 
     if not history:
-        return None
+        return None, []
 
     recent7 = history[-7:]
     sw = sum(d.get("safe_won", 0) for d in recent7)
@@ -787,7 +836,7 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
     vt = sum(d.get("value_total", 0) for d in recent7)
     last_day = recent7[-1]
 
-    return {
+    summary = {
         "days": len(recent7),
         "mode": "dual_safe",
         "safe_won": sw,
@@ -802,6 +851,7 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
         "last_safe1": f"{last_day.get('safe_won', 0)}/{last_day.get('safe_total', 0)}",
         "last_safe2": f"{last_day.get('value_won', 0)}/{last_day.get('value_total', 0)}",
     }
+    return summary, history
 
 
 def is_convenient_kickoff(fx):
@@ -884,8 +934,8 @@ def select_diverse_candidates(upcoming, today_iso, max_total=DEFAULT_MAX_CANDIDA
     # Kademe 1: Turkiye & Avrupa 1. Ligleri (09:00 - 23:15 TR)
     selected = _pick_from_pool(convenient, TR_EU_TIER1_LEAGUES, max_total, used_ids)
 
-    # Kademe 2: Avrupa 2. Ligleri / Kupalar (09:00 - 23:15 TR) - sadece 1. kademe azsa
-    if len(selected) < min(14, max_total):
+    # Kademe 2: Turkiye 1. Lig & Avrupa 2. Ligleri / Kupalar (13:00 - 23:15 TR)
+    if len(selected) < min(26, max_total):
         extra_eu = _pick_from_pool(convenient, TR_EU_TIER2_LEAGUES, max_total - len(selected), used_ids)
         selected.extend(extra_eu)
 
@@ -1172,9 +1222,9 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
         poiss["ms1_over15"] = min(poiss["ms1"] * 0.94, poiss["ms1_over15"] * (poiss["ms1"] / raw_h))
         poiss["ms2_over15"] = min(poiss["ms2"] * 0.94, poiss["ms2_over15"] * (poiss["ms2"] / raw_a))
 
-    # H2H analizi (4+ gol patlama gecmisi dahil!)
+    # H2H analizi (4+ gol patlama ve KG Var gecmisi dahil!)
     h2h_recent = h2h_list[:5]
-    h2h_over25 = h2h_under35 = h2h_over35 = h2h_total_goals = 0
+    h2h_over25 = h2h_under35 = h2h_over35 = h2h_btts = h2h_total_goals = 0
     for m in h2h_recent:
         g = m.get("goals") or {}
         gh, ga = g.get("home"), g.get("away")
@@ -1186,6 +1236,8 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
                 h2h_under35 += 1
             if gh + ga >= 4:
                 h2h_over35 += 1
+            if gh >= 1 and ga >= 1:
+                h2h_btts += 1
     h2h_count = len(h2h_recent)
     h2h_avg_goals = round(h2h_total_goals / h2h_count, 2) if h2h_count > 0 else None
 
@@ -1226,6 +1278,7 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
             "odd_under35": None,
             "h2h_avg_goals": h2h_avg_goals,
             "h2h_count": h2h_count,
+            "h2h_btts": h2h_btts,
             "home_goals_avg": round(h_gf_home, 2),
             "away_goals_avg": round(a_gf_away, 2),
             "home_cs_pct": int(round(h_prof["cs_rate"] * 100)) if h_prof["cs_rate"] is not None else None,
@@ -1261,29 +1314,28 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
     blowout_any = (h_prof["max_match_goals"] >= 5 or a_prof["max_match_goals"] >= 5)
 
     # =========================================================================
-    # 1) 3.5 ALT (Sikilastirilmis Lig + Patlama + Clean Sheet/FTS Korumasi!)
+    # 1) 3.5 ALT (Lig + Patlama + Clean Sheet/FTS Korumali, 1.14-1.35 bandiyla uyumlu)
     # =========================================================================
     if (
         league_id not in HIGH_TEMPO_NO_UNDER_LEAGUES
-        and poiss["under35"] >= 0.77
-        and total_xg <= 2.32
-        and h_l5_tot <= 3.15
-        and a_l5_tot <= 3.15
+        and poiss["under35"] >= 0.70
+        and total_xg <= 2.58
+        and h_l5_tot <= 3.35
+        and a_l5_tot <= 3.35
         and h2h_over35 <= 1
     ):
-        # Iki takim da neredeyse hic gol yemeden bitiremiyor VE surekli gol atiyorsa -> patlama riski -> ELE!
         open_goal_fest = (
-            h_cs is not None and a_cs is not None and h_cs < 0.15 and a_cs < 0.15
-            and h_fts is not None and a_fts is not None and h_fts < 0.15 and a_fts < 0.15
+            h_cs is not None and a_cs is not None and h_cs < 0.14 and a_cs < 0.14
+            and h_fts is not None and a_fts is not None and h_fts < 0.14 and a_fts < 0.14
         )
         if not open_goal_fest:
             ctrl_b = 3.0 if league_id in CONTROLLED_UNDER_LEAGUES else 0.0
             cs_fts_b = 2.5 if (
-                (h_cs is not None and h_cs >= 0.35) or (a_cs is not None and a_cs >= 0.35)
-                or (h_fts is not None and h_fts >= 0.30) or (a_fts is not None and a_fts >= 0.30)
+                (h_cs is not None and h_cs >= 0.32) or (a_cs is not None and a_cs >= 0.32)
+                or (h_fts is not None and h_fts >= 0.28) or (a_fts is not None and a_fts >= 0.28)
             ) else 0.0
             h2h_b = 3.0 if (h2h_count >= 3 and h2h_under35 >= 3 and h2h_over35 == 0) else 0.0
-            blow_pen = -5.0 if blowout_both else (-2.5 if blowout_any else 0.0)
+            blow_pen = -5.0 if blowout_both else (-2.0 if blowout_any else 0.0)
             base_info["safe_angles"].append({
                 "pick": "3.5 Alt", "pick_key": "under35",
                 "prob": poiss["under35"],
@@ -1293,21 +1345,20 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
             })
 
     # =========================================================================
-    # 2) 1.5 UST (Clean Sheet / Failed-to-Score + Rotasyon Korumali!)
+    # 2) 1.5 UST (Clean Sheet / Failed-to-Score Korumali, 1.14-1.35 bandiyla uyumlu)
     # =========================================================================
     if (
-        poiss["over15"] >= 0.75
-        and total_xg >= 2.48
-        and max(h_form_pct, a_form_pct) >= 40
-        and (h_l5_gf + a_l5_gf) >= 2.15
+        poiss["over15"] >= 0.69
+        and total_xg >= 2.22
+        and max(h_form_pct, a_form_pct) >= 35
+        and (h_l5_gf + a_l5_gf) >= 1.90
     ):
-        # Iki takim da cok sik gol atamiyor veya surekli gol yemeden bitiriyorsa -> 0-0/1-0 riski -> ELE!
         dead_attack = (h_fts is not None and a_fts is not None and h_fts >= 0.35 and a_fts >= 0.35)
         twin_walls = (h_cs is not None and a_cs is not None and h_cs >= 0.45 and a_cs >= 0.45)
         if not dead_attack and not twin_walls:
             scoring_b = 3.0 if (
-                h_cs is not None and a_cs is not None and h_cs <= 0.25 and a_cs <= 0.25
-                and h_fts is not None and a_fts is not None and h_fts <= 0.22 and a_fts <= 0.22
+                h_cs is not None and a_cs is not None and h_cs <= 0.28 and a_cs <= 0.28
+                and h_fts is not None and a_fts is not None and h_fts <= 0.25 and a_fts <= 0.25
             ) else 0.0
             h2h_b = 2.5 if (h2h_count >= 3 and h2h_over25 >= 2) else 0.0
             rot_pen = -2.5 if (home_cong_note or away_cong_note) else 0.0
@@ -1320,20 +1371,20 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
             })
 
     # =========================================================================
-    # 3) 2.5 ALT (Yalnizca Kontrollu Ligler & Guclu Savunma Profili)
+    # 3) 2.5 ALT (Yalnizca Kontrollu Ligler & Savunma Dengeli Maclar)
     # =========================================================================
     if (
         league_id not in HIGH_TEMPO_NO_UNDER_LEAGUES
-        and poiss["under25"] >= 0.67
-        and total_xg <= 1.98
-        and h_def_pct >= 45 and a_def_pct >= 45
-        and h_l5_tot <= 2.85 and a_l5_tot <= 2.85
+        and poiss["under25"] >= 0.59
+        and total_xg <= 2.22
+        and h_def_pct >= 42 and a_def_pct >= 42
+        and h_l5_tot <= 3.00 and a_l5_tot <= 3.00
         and h2h_over35 == 0
     ):
         ctrl_b = 3.0 if league_id in CONTROLLED_UNDER_LEAGUES else 0.0
         cs_fts_b = 2.5 if (
-            (h_cs is not None and h_cs >= 0.38) or (a_cs is not None and a_cs >= 0.38)
-            or (h_fts is not None and h_fts >= 0.32) or (a_fts is not None and a_fts >= 0.32)
+            (h_cs is not None and h_cs >= 0.35) or (a_cs is not None and a_cs >= 0.35)
+            or (h_fts is not None and h_fts >= 0.30) or (a_fts is not None and a_fts >= 0.30)
         ) else 0.0
         h2h_b = 3.0 if (h2h_count >= 3 and h2h_over25 <= 1) else 0.0
         base_info["safe_angles"].append({
@@ -1345,15 +1396,15 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
         })
 
     # =========================================================================
-    # 4) 1X CIFTE SANS (Evinde Kaybetmeme Hakimiyeti Zorunlu!)
+    # 4) 1X CIFTE SANS (Evinde Kaybetmeme Hakimiyeti + Piyasa Onayi)
     # =========================================================================
-    h_unb_ok = (h_prof["played"] < 4) or (h_prof["unbeaten_rate"] is not None and h_prof["unbeaten_rate"] >= 0.65)
-    if 0.68 <= poiss["dc1x"] <= 0.86 and h_form_pct >= 50 and h_recent_losses <= 2 and h_unb_ok:
+    h_unb_ok = (h_prof["played"] < 4) or (h_prof["unbeaten_rate"] is not None and h_prof["unbeaten_rate"] >= 0.55)
+    if 0.62 <= poiss["dc1x"] <= 0.88 and h_form_pct >= 40 and h_recent_losses <= 2 and h_unb_ok:
         dom_b = 3.0 if (
-            h_prof["unbeaten_rate"] is not None and h_prof["unbeaten_rate"] >= 0.78
-            and a_prof["loss_rate"] is not None and a_prof["loss_rate"] >= 0.45
+            h_prof["unbeaten_rate"] is not None and h_prof["unbeaten_rate"] >= 0.72
+            and a_prof["loss_rate"] is not None and a_prof["loss_rate"] >= 0.40
         ) else 0.0
-        fts_pen = -3.0 if (h_fts is not None and h_fts >= 0.35) else 0.0
+        fts_pen = -2.5 if (h_fts is not None and h_fts >= 0.35) else 0.0
         form_b = 2.5 if h_form_pct >= a_form_pct + 10 else 0.0
         rot_pen = -2.5 if home_cong_note else 0.0
         base_info["safe_angles"].append({
@@ -1365,16 +1416,16 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
         })
 
     # =========================================================================
-    # 5) X2 CIFTE SANS (Deplasmanda Kaybetmeme Hakimiyeti Zorunlu!)
+    # 5) X2 CIFTE SANS (Deplasmanda Kaybetmeme Hakimiyeti + Piyasa Onayi)
     # =========================================================================
-    a_unb_ok = (a_prof["played"] < 4) or (a_prof["unbeaten_rate"] is not None and a_prof["unbeaten_rate"] >= 0.60)
-    if 0.68 <= poiss["dcx2"] <= 0.86 and a_form_pct >= 55 and a_form_pct >= h_form_pct and a_recent_losses <= 1 and a_unb_ok:
+    a_unb_ok = (a_prof["played"] < 4) or (a_prof["unbeaten_rate"] is not None and a_prof["unbeaten_rate"] >= 0.50)
+    if 0.62 <= poiss["dcx2"] <= 0.88 and a_form_pct >= 47 and a_form_pct >= (h_form_pct - 5) and a_recent_losses <= 2 and a_unb_ok:
         dom_b = 3.0 if (
-            a_prof["unbeaten_rate"] is not None and a_prof["unbeaten_rate"] >= 0.72
+            a_prof["unbeaten_rate"] is not None and a_prof["unbeaten_rate"] >= 0.68
             and h_prof["loss_rate"] is not None and h_prof["loss_rate"] >= 0.35
         ) else 0.0
-        fts_pen = -3.0 if (a_fts is not None and a_fts >= 0.35) else 0.0
-        form_b = 2.5 if a_form_pct >= h_form_pct + 15 else 0.0
+        fts_pen = -2.5 if (a_fts is not None and a_fts >= 0.35) else 0.0
+        form_b = 2.5 if a_form_pct >= h_form_pct + 12 else 0.0
         rot_pen = -2.5 if away_cong_note else 0.0
         base_info["safe_angles"].append({
             "pick": "X2 Çifte Şans", "pick_key": "dcx2",
@@ -1388,11 +1439,11 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
     # 6) NET MS 1 / MS 2 (Saha Hakimiyeti + Rotasyon Korumali!)
     # =========================================================================
     h_win_ok = (h_prof["played"] < 4) or (
-        h_prof["win_rate"] is not None and h_prof["win_rate"] >= 0.55
-        and (a_prof["loss_rate"] is None or a_prof["loss_rate"] >= 0.35)
+        h_prof["win_rate"] is not None and h_prof["win_rate"] >= 0.45
+        and (a_prof["loss_rate"] is None or a_prof["loss_rate"] >= 0.30)
     )
-    if 0.63 <= poiss["ms1"] <= 0.88 and h_form_pct >= 65 and h_recent_losses <= 1 and h_win_ok:
-        cs_b = 2.5 if (h_cs is not None and h_cs >= 0.35) else 0.0
+    if 0.56 <= poiss["ms1"] <= 0.88 and h_form_pct >= 55 and h_recent_losses <= 1 and h_win_ok:
+        cs_b = 2.5 if (h_cs is not None and h_cs >= 0.32) else 0.0
         rot_pen = -7.5 if home_cong_note else 0.0
         base_info["safe_angles"].append({
             "pick": "MS 1", "pick_key": "ms1",
@@ -1403,11 +1454,11 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
         })
 
     a_win_ok = (a_prof["played"] < 4) or (
-        a_prof["win_rate"] is not None and a_prof["win_rate"] >= 0.50
-        and (h_prof["loss_rate"] is None or h_prof["loss_rate"] >= 0.35)
+        a_prof["win_rate"] is not None and a_prof["win_rate"] >= 0.45
+        and (h_prof["loss_rate"] is None or h_prof["loss_rate"] >= 0.30)
     )
-    if 0.63 <= poiss["ms2"] <= 0.88 and a_form_pct >= 65 and a_recent_losses <= 1 and a_win_ok:
-        cs_b = 2.5 if (a_cs is not None and a_cs >= 0.35) else 0.0
+    if 0.55 <= poiss["ms2"] <= 0.88 and a_form_pct >= 58 and a_recent_losses <= 1 and a_win_ok:
+        cs_b = 2.5 if (a_cs is not None and a_cs >= 0.32) else 0.0
         rot_pen = -7.5 if away_cong_note else 0.0
         base_info["safe_angles"].append({
             "pick": "MS 2", "pick_key": "ms2",
@@ -1419,8 +1470,6 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
 
     # =========================================================================
     # 7) TEMKINLI AGIR FAVORI TERFISI (Ev/Dep 1.5 Ust & MS 1/2 & 1.5 Ust)
-    # Duz MS orani 1.07-1.14 kalip elenen baskin takimlarin gercekten gollu ve
-    # formda maclarini yakalar; riskli MS & 2.5 Ust yerine temkinli 1.5 bariyeri kullanir.
     # =========================================================================
     base_info["poiss_probs"] = {
         "ms1": poiss["ms1"],
@@ -1435,16 +1484,16 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
 
     # 7a) EV 1.5 UST (En temkinli kalkan: 2-2 bitse bile tutar!)
     if (
-        poiss["home_over15"] >= 0.62
-        and xg_home >= 1.95
-        and h_l5_gf >= 1.60
-        and h_form_pct >= 60
+        poiss["home_over15"] >= 0.58
+        and xg_home >= 1.80
+        and h_l5_gf >= 1.45
+        and h_form_pct >= 55
         and h_recent_losses <= 1
-        and (h_fts is None or h_fts <= 0.18)
-        and (a_cs is None or a_cs <= 0.30)
+        and (h_fts is None or h_fts <= 0.22)
+        and (a_cs is None or a_cs <= 0.33)
     ):
         rot_pen = -5.5 if home_cong_note else 0.0
-        dom_b = 2.5 if (h_prof["win_rate"] is not None and h_prof["win_rate"] >= 0.60) else 0.0
+        dom_b = 2.5 if (h_prof["win_rate"] is not None and h_prof["win_rate"] >= 0.55) else 0.0
         base_info["safe_angles"].append({
             "pick": "Ev 1.5 Üst", "pick_key": "home_over15",
             "prob": poiss["home_over15"],
@@ -1453,18 +1502,18 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
             "pre_score": round(poiss["home_over15"] * 100 + dom_b + rot_pen + safe_sweet_bonus(poiss["home_over15"]) + tier_bonus + vol_pen + 3.0, 2),
         })
 
-    # 7b) DEP 1.5 UST (Deplasmanda agir favori icin en temkinli kalkan)
+    # 7b) DEP 1.5 UST
     if (
-        poiss["away_over15"] >= 0.61
-        and xg_away >= 1.90
-        and a_l5_gf >= 1.60
-        and a_form_pct >= 65
+        poiss["away_over15"] >= 0.57
+        and xg_away >= 1.75
+        and a_l5_gf >= 1.45
+        and a_form_pct >= 58
         and a_recent_losses <= 1
-        and (a_fts is None or a_fts <= 0.18)
-        and (h_cs is None or h_cs <= 0.30)
+        and (a_fts is None or a_fts <= 0.22)
+        and (h_cs is None or h_cs <= 0.33)
     ):
         rot_pen = -5.5 if away_cong_note else 0.0
-        dom_b = 2.5 if (a_prof["win_rate"] is not None and a_prof["win_rate"] >= 0.55) else 0.0
+        dom_b = 2.5 if (a_prof["win_rate"] is not None and a_prof["win_rate"] >= 0.50) else 0.0
         base_info["safe_angles"].append({
             "pick": "Dep 1.5 Üst", "pick_key": "away_over15",
             "prob": poiss["away_over15"],
@@ -1473,20 +1522,20 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
             "pre_score": round(poiss["away_over15"] * 100 + dom_b + rot_pen + safe_sweet_bonus(poiss["away_over15"]) + tier_bonus + vol_pen + 2.5, 2),
         })
 
-    # 7c) MS 1 & 1.5 UST (Agir ev favorisi: 1-0 disindaki tum galibiyetlerde tutar!)
+    # 7c) MS 1 & 1.5 UST
     if (
-        poiss["ms1"] >= 0.68
-        and poiss["ms1_over15"] >= 0.62
-        and xg_home >= 1.90
-        and total_xg >= 2.55
-        and h_l5_gf >= 1.55
-        and h_form_pct >= 65
+        poiss["ms1"] >= 0.64
+        and poiss["ms1_over15"] >= 0.58
+        and xg_home >= 1.80
+        and total_xg >= 2.45
+        and h_l5_gf >= 1.45
+        and h_form_pct >= 58
         and h_recent_losses <= 1
         and h_win_ok
-        and (h_fts is None or h_fts <= 0.18)
+        and (h_fts is None or h_fts <= 0.22)
     ):
         rot_pen = -7.0 if home_cong_note else 0.0
-        cs_b = 2.0 if (h_cs is not None and h_cs >= 0.35) else 0.0
+        cs_b = 2.0 if (h_cs is not None and h_cs >= 0.32) else 0.0
         base_info["safe_angles"].append({
             "pick": "MS 1 & 1.5 Üst", "pick_key": "ms1_over15",
             "prob": poiss["ms1_over15"],
@@ -1495,20 +1544,20 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
             "pre_score": round(poiss["ms1_over15"] * 100 + cs_b + rot_pen + safe_sweet_bonus(poiss["ms1_over15"]) + tier_bonus + vol_pen + 2.5, 2),
         })
 
-    # 7d) MS 2 & 1.5 UST (Agir deplasman favorisi: 0-1 disindaki tum galibiyetlerde tutar!)
+    # 7d) MS 2 & 1.5 UST
     if (
-        poiss["ms2"] >= 0.67
-        and poiss["ms2_over15"] >= 0.61
-        and xg_away >= 1.85
-        and total_xg >= 2.55
-        and a_l5_gf >= 1.55
-        and a_form_pct >= 65
+        poiss["ms2"] >= 0.63
+        and poiss["ms2_over15"] >= 0.57
+        and xg_away >= 1.75
+        and total_xg >= 2.45
+        and a_l5_gf >= 1.45
+        and a_form_pct >= 60
         and a_recent_losses <= 1
         and a_win_ok
-        and (a_fts is None or a_fts <= 0.18)
+        and (a_fts is None or a_fts <= 0.22)
     ):
         rot_pen = -7.0 if away_cong_note else 0.0
-        cs_b = 2.0 if (a_cs is not None and a_cs >= 0.35) else 0.0
+        cs_b = 2.0 if (a_cs is not None and a_cs >= 0.32) else 0.0
         base_info["safe_angles"].append({
             "pick": "MS 2 & 1.5 Üst", "pick_key": "ms2_over15",
             "prob": poiss["ms2_over15"],
@@ -1516,6 +1565,41 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
             "ban_safe1": bool(away_cong_note),
             "pre_score": round(poiss["ms2_over15"] * 100 + cs_b + rot_pen + safe_sweet_bonus(poiss["ms2_over15"]) + tier_bonus + vol_pen + 2.5, 2),
         })
+
+    # =========================================================================
+    # 8) KG VAR (Karsilikli Gol - Clean Sheet / Failed-to-Score & H2H Korumali!)
+    # =========================================================================
+    if (
+        poiss["btts_yes"] >= 0.56
+        and xg_home >= 1.15
+        and xg_away >= 1.00
+        and total_xg >= 2.50
+        and h_l5_gf >= 1.00
+        and a_l5_gf >= 0.90
+        and h_l5_ga >= 0.80
+        and a_l5_ga >= 0.80
+    ):
+        # Duvar savunma veya gol atamayan kisir takim varsa KG Var'i ELE!
+        cs_wall = (h_cs is not None and h_cs > 0.35) or (a_cs is not None and a_cs > 0.35)
+        toothless = (h_fts is not None and h_fts > 0.28) or (a_fts is not None and a_fts > 0.28)
+        if not cs_wall and not toothless:
+            btts_league_b = 2.5 if league_id in HIGH_BTTS_LEAGUES else 0.0
+            open_both_b = 3.5 if (
+                h_cs is not None and a_cs is not None and h_cs <= 0.25 and a_cs <= 0.25
+                and h_fts is not None and a_fts is not None and h_fts <= 0.22 and a_fts <= 0.22
+            ) else 0.0
+            h2h_b = 3.5 if (h2h_count >= 3 and h2h_btts >= 3) else (1.5 if (h2h_count >= 3 and h2h_btts == 2) else 0.0)
+            rot_pen = -3.0 if (home_cong_note or away_cong_note) else 0.0
+            est_b = estimate_fair_odd(poiss["btts_yes"])
+            btts_sweet_b = 6.0 if (BTTS_SWEET_MIN <= est_b <= BTTS_SWEET_MAX) else (2.0 if BTTS_MIN_ODDS <= est_b <= BTTS_MAX_ODDS else 0.0)
+            # KG Var'in olasiligi dogasi geregi %57-68 bandinda oldugu icin pre_score'da adil denge verilir
+            base_info["safe_angles"].append({
+                "pick": "KG Var", "pick_key": "btts_yes",
+                "prob": poiss["btts_yes"],
+                "est_odds": est_b,
+                "ban_safe1": False,
+                "pre_score": round(poiss["btts_yes"] * 100 + 8.0 + btts_league_b + open_both_b + h2h_b + btts_sweet_b + rot_pen + tier_bonus + vol_pen, 2),
+            })
 
     base_info["safe_angles"].sort(key=lambda x: x["pre_score"], reverse=True)
     if not base_info["safe_angles"]:
@@ -1634,7 +1718,7 @@ def _derive_anchored_promoted_odd(pk, market_odds_dict, match_info):
         if o_ms1 is None:
             return None, None
         # Piyasa onayi: Gercekten guclu ev favorisi mi ve mac gollu mu?
-        max_ms = 1.40 if pk == "home_over15" else 1.36
+        max_ms = 1.46 if pk == "home_over15" else 1.40
         if o_ms1 > max_ms:
             return None, None
         if o_o15 is not None and o_o15 > 1.28:
@@ -1666,7 +1750,7 @@ def _derive_anchored_promoted_odd(pk, market_odds_dict, match_info):
     if pk in ("away_over15", "ms2_over15"):
         if o_ms2 is None:
             return None, None
-        max_ms = 1.44 if pk == "away_over15" else 1.38
+        max_ms = 1.48 if pk == "away_over15" else 1.42
         if o_ms2 > max_ms:
             return None, None
         if o_o15 is not None and o_o15 > 1.28:
@@ -1698,6 +1782,7 @@ def _derive_anchored_promoted_odd(pk, market_odds_dict, match_info):
 
 def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_iddaa=False):
     pk = angle["pick_key"]
+    is_btts = (pk == "btts_yes")
     is_promoted = pk in ("home_over15", "away_over15", "ms1_over15", "ms2_over15")
     real_odd = market_odds_dict.get(pk)
     anchored_mkt_prob = None
@@ -1713,21 +1798,27 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
         odd = anc_odd
         anchored_mkt_prob = anc_prob
         src = "model"  # Alt market dogrudan bultende olmadigi icin durustce Model etiketiyle goster
-    elif is_promoted:
-        # Hic piyasa verisi yoksa agir favori terfisi yapma (temkinli kural)
+    elif is_promoted or is_btts:
+        # Piyasa orani olmadan koru korune agir favori terfisi veya KG Var secme
         return None
     else:
         odd = angle["est_odds"]
         src = "model"
 
-    if odd < SAFE_MIN_ODDS or odd > SAFE_MAX_ODDS:
+    min_o = BTTS_MIN_ODDS if is_btts else SAFE_MIN_ODDS
+    max_o = BTTS_MAX_ODDS if is_btts else SAFE_MAX_ODDS
+    sweet_min = BTTS_SWEET_MIN if is_btts else SAFE_SWEET_MIN
+    sweet_max = BTTS_SWEET_MAX if is_btts else SAFE_SWEET_MAX
+    min_mkt_p = BTTS_MIN_MARKET_TRUE_PROB if is_btts else MIN_MARKET_TRUE_PROB
+
+    if odd < min_o or odd > max_o:
         return None
 
     model_prob = angle["prob"]
 
     if src == "piyasa":
         market_prob = min(0.95, IDDAA_PAYOUT_FOR_IMPLIED / odd)
-        if market_prob < MIN_MARKET_TRUE_PROB:
+        if market_prob < min_mkt_p:
             return None
         if (model_prob - market_prob) > MAX_MODEL_OVERCONFIDENCE:
             return None
@@ -1738,7 +1829,7 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
         live_bonus = 5.0 if is_live_iddaa else 2.5
     elif anchored_mkt_prob is not None:
         # Canli Iddaa MS + Alt/Ust ile piyasa onayi alinmis terfi secimi
-        if anchored_mkt_prob < MIN_MARKET_TRUE_PROB:
+        if anchored_mkt_prob < min_mkt_p:
             return None
         if (model_prob - anchored_mkt_prob) > MAX_MODEL_OVERCONFIDENCE:
             return None
@@ -1753,13 +1844,25 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
         live_bonus = -5.0
 
     # pre_score icinde biriken ek bonus/cezalarin (saha hakimiyeti, rotasyon, clean sheet) hafif yansimasi
-    profile_delta = max(-8.0, min(8.0, (angle["pre_score"] - (model_prob * 100.0)) * 0.45))
-    sweet_bonus = 5.0 if (SAFE_SWEET_MIN <= odd <= SAFE_SWEET_MAX) else 0.0
+    raw_delta = angle["pre_score"] - (model_prob * 100.0) - (8.0 if is_btts else 0.0)
+    profile_delta = max(-8.0, min(8.0, raw_delta * 0.45))
+    sweet_bonus = 5.0 if (sweet_min <= odd <= sweet_max) else 0.0
+    # KG Var dogasi geregi 1.5 Ust/3.5 Alt'a gore ~10-12 puan dusuk ham olasiliga sahip oldugundan,
+    # guclu piyasa onayli KG Var secimlerinin (uzlasma >= %57) ayni macta 1.5 Ust altinda ezilmemesi icin denge bonusu:
+    btts_parity_bonus = 0.0
+    if is_btts and src == "piyasa":
+        if consensus_prob >= 0.60:
+            btts_parity_bonus = 11.5
+        elif consensus_prob >= 0.56:
+            btts_parity_bonus = 8.5
+        else:
+            btts_parity_bonus = 5.0
+
     tier_bonus = 3.0 if match_info.get("is_tier1") else -4.0
     vol_pen = -5.0 if match_info.get("is_volatile") else 0.0
 
-    confidence = int(round(min(89, max(62, consensus_prob * 100.0))))
-    final_score = round((consensus_prob * 100.0) + agreement_bonus + live_bonus + sweet_bonus + tier_bonus + vol_pen + profile_delta, 2)
+    confidence = int(round(min(89, max(56, consensus_prob * 100.0))))
+    final_score = round((consensus_prob * 100.0) + agreement_bonus + live_bonus + sweet_bonus + btts_parity_bonus + tier_bonus + vol_pen + profile_delta, 2)
 
     out = dict(angle)
     out["odds"] = odd
@@ -1869,6 +1972,13 @@ def apply_preselection_injury_filter(pick_obj, inj_resp):
         if (h_cnt + a_cnt) >= 9:
             pick_obj["score_rank"] = round(pick_obj["score_rank"] - 6.0, 2)
             pick_obj["ban_safe1"] = True
+    elif pk == "btts_yes":
+        if max(h_cnt, a_cnt) >= 7:
+            print(f"[SAKATLIK ELEME] {pick_obj['home']} - {pick_obj['away']} (KG Var): Takimlardan birinde {max(h_cnt, a_cnt)} eksik -> elendi.")
+            return False
+        if max(h_cnt, a_cnt) >= 5 or (h_cnt + a_cnt) >= 9:
+            pick_obj["score_rank"] = round(pick_obj["score_rank"] - 7.0, 2)
+            pick_obj["ban_safe1"] = True
     elif pk in ("under35", "under25"):
         if max(h_cnt, a_cnt) >= 5:
             pick_obj["score_rank"] = round(pick_obj["score_rank"] - 6.0, 2)
@@ -1953,6 +2063,10 @@ def build_rule_based_turkish_analysis(p):
         parts.append(f"Savunma dengesi yüksek eşleşme: toplam {total_xg} xG ve %{m['prob_under25']} 2.5 Alt (3.5 Alt %{m['prob_under35']}) öne çıkıyor.")
     elif pk == "over15":
         parts.append(f"Hücum üretimi istikrarlı maç: toplam {total_xg} xG ({m['xg_home']} - {m['xg_away']}), 1.5 Üst %{m['prob_over15']} seviyesinde.")
+    elif pk == "btts_yes":
+        h2h_btts_txt = f" Son {m['h2h_count']} karşılaşmanın {m['h2h_btts']}'inde karşılıklı gol oldu." if (m.get("h2h_count", 0) >= 3 and m.get("h2h_btts", 0) >= 2) else ""
+        cs_txt = f" Gol yememe oranları %{m['home_cs_pct']} / %{m['away_cs_pct']}." if (m.get("home_cs_pct") is not None and m.get("away_cs_pct") is not None) else ""
+        parts.append(f"İki takımın da skor üretip gol yediği açık eşleşme: {m['xg_home']} - {m['xg_away']} xG dengesiyle KG Var %{m['prob_btts']} ve canlı piyasa @{p['odds']} yönünde uyumlu.{cs_txt}{h2h_btts_txt}")
     elif pk == "home_over15":
         parts.append(f"Baskın ev sahibi hücum profili: {p['home']} için {m['xg_home']} xG (son 5 form %{m['home_form_pct']}); düz galibiyet oranı çok düşük kaldığı için temkinli 'Ev 1.5 Üst' (@{p['odds']}) tercih edildi.")
     elif pk == "away_over15":
@@ -2047,7 +2161,7 @@ def run_pipeline():
         print(f"[ATLANDI] {today_iso} gunu icin sabah bulteni zaten guncel. API kotasi korundu.")
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.1 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.3 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -2060,7 +2174,7 @@ def run_pipeline():
         return
 
     # 3. Dunun sonuclarini tek istekte karnele
-    scorecard = update_yesterday_scorecard(out_path, karne_path, today_iso, api_key)
+    scorecard, scorecard_history = update_yesterday_scorecard(out_path, karne_path, today_iso, api_key)
 
     # 4. Yakin Avrupa/Kupa fikstur yogunlugunu tespit et (en fazla 2 API istegi; dar kotada 0)
     congested_map = detect_congested_teams(now_tr, api_key)
@@ -2176,9 +2290,10 @@ def run_pipeline():
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam Motor v8.1 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam Motor v8.3 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
+        "scorecard_history": scorecard_history,
         "coupons": {
             "safe": {
                 "title": "SAĞLAM 1",
