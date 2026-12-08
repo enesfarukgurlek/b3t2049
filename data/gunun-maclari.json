@@ -1,8 +1,8 @@
 {
   "date": "2026-12-08",
-  "updated_at": "08.12.2026 00:02",
+  "updated_at": "08.12.2026 10:00",
   "mode": "dual_safe",
-  "engine": "2×3 Sağlam Motor v8.4 (Canlı İddaa • TR/Avrupa | 24 Maç / 5 Lig)",
+  "engine": "2×3 Sağlam Motor v8.6 (Canlı İddaa • TR/Avrupa | 24 Maç / 5 Lig)",
   "scanned_matches": 24,
   "scorecard": {
     "days": 1,
@@ -226,7 +226,7 @@
           "risk": "Düşük Risk",
           "odds": 1.17,
           "odds_source": "piyasa",
-          "score_rank": 86.98,
+          "score_rank": 87.17,
           "metrics": {
             "xg_home": 2.4,
             "xg_away": 2.8,
@@ -259,7 +259,7 @@
             "prob_under35": 24,
             "prob_btts": 82,
             "prob_btts_no": 18,
-            "odd_under35": 1.55,
+            "odd_under35": 1.53,
             "h2h_avg_goals": 4.0,
             "h2h_count": 3,
             "h2h_btts": 3,
@@ -426,7 +426,7 @@
       "risk": "Düşük Risk",
       "odds": 1.17,
       "odds_source": "piyasa",
-      "score_rank": 86.98,
+      "score_rank": 87.17,
       "metrics": {
         "xg_home": 2.4,
         "xg_away": 2.8,
@@ -459,7 +459,7 @@
         "prob_under35": 24,
         "prob_btts": 82,
         "prob_btts_no": 18,
-        "odd_under35": 1.55,
+        "odd_under35": 1.53,
         "h2h_avg_goals": 4.0,
         "h2h_count": 3,
         "h2h_btts": 3,
