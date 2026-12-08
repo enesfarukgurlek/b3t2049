@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.7 - Avrupa Radari (Tum UEFA Maclari 0 Ekstra Kredi) + Ayristirilmis Birlesik Karne)
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.8 - Iddaa KG Var Oran Korumasi + Iddaa/Nesine Birlestirme + 1X/X2 Ust Sinir Fix)
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -423,10 +423,12 @@ def _parse_iddaa_events(events):
 
         markets_raw = ev.get("m") or ev.get("markets") or []
         odds = {}
+        btts_exact = False
         for m in markets_raw:
             if not isinstance(m, dict):
                 continue
             mt = m.get("t")
+            mst = m.get("st")
             sov = str(m.get("sov") or "").replace(",", ".").strip()
             outs = m.get("o") or []
             if not outs:
@@ -446,20 +448,31 @@ def _parse_iddaa_events(events):
                 by_no[str(ono)] = ov
                 ordered_odds.append((oname, ov))
 
-            if mt == 1 and len(ordered_odds) == 3:
+            if mt == 1 and len(ordered_odds) == 3 and "ms1" not in odds:
                 o1 = by_name.get("1") or by_no.get("1") or ordered_odds[0][1]
                 ox = by_name.get("0") or by_name.get("x") or by_no.get("2") or ordered_odds[1][1]
                 o2 = by_name.get("2") or by_no.get("3") or ordered_odds[2][1]
                 if o1 and ox and o2:
                     odds["ms1"], odds["msx"], odds["ms2"] = round(o1, 2), round(ox, 2), round(o2, 2)
-            elif (mt == 2 or ("1-0" in by_name and "0-2" in by_name)) and len(ordered_odds) == 3:
+            elif (mt == 2 or ("1-0" in by_name and "0-2" in by_name)) and len(ordered_odds) == 3 and "dc1x" not in odds:
                 o1x = by_name.get("1-0") or by_name.get("1x") or by_no.get("1") or ordered_odds[0][1]
                 ox2 = by_name.get("0-2") or by_name.get("x2") or by_no.get("3") or ordered_odds[2][1]
                 if o1x:
                     odds["dc1x"] = round(o1x, 2)
                 if ox2:
                     odds["dcx2"] = round(ox2, 2)
-            elif len(ordered_odds) == 2 and (("var" in by_name and "yok" in by_name) or mt == 89):
+            elif len(ordered_odds) == 2 and not sov and (mt == 89 or mst == 89):
+                # Tam Mac Sonu KG Var / Yok (mt/st=89) -> kilitle, sonraki alt marketler asla ezmesin!
+                oy = by_name.get("var") or by_no.get("1") or ordered_odds[0][1]
+                on = by_name.get("yok") or by_no.get("2") or ordered_odds[1][1]
+                if oy:
+                    odds["btts_yes"] = round(oy, 2)
+                if on:
+                    odds["btts_no"] = round(on, 2)
+                if oy or on:
+                    btts_exact = True
+            elif len(ordered_odds) == 2 and not sov and not btts_exact and "btts_yes" not in odds and ("var" in by_name and "yok" in by_name):
+                # mt/st=89 acik degilse yalnizca ILK ana Var/Yok marketini al, IY/2Y marketlerin ezmesini engelle!
                 oy = by_name.get("var") or by_no.get("1") or ordered_odds[0][1]
                 on = by_name.get("yok") or by_no.get("2") or ordered_odds[1][1]
                 if oy:
@@ -508,7 +521,7 @@ def _parse_iddaa_events(events):
             odds.pop("ms2_over15", None)
 
         if odds:
-            parsed.append({"home": hn, "away": an, "ts": ts, "odds": odds, "src": "iddaa"})
+            parsed.append({"home": hn, "away": an, "ts": ts, "odds": odds, "src": "iddaa", "btts_exact": btts_exact})
 
     return parsed
 
@@ -575,7 +588,7 @@ def _parse_nesine_events(sg_obj):
             odds.pop("over15", None)
 
         if odds:
-            parsed.append({"home": hn, "away": an, "ts": 0, "odds": odds, "src": "nesine"})
+            parsed.append({"home": hn, "away": an, "ts": 0, "odds": odds, "src": "nesine", "btts_exact": ("btts_yes" in odds)})
 
     return parsed
 
@@ -614,11 +627,16 @@ def fetch_turkish_legal_bulten():
 
 
 def lookup_legal_odds_for_match(home_name, away_name, kickoff_ts, legal_bulten):
+    """
+    Iddaa ve Nesine bultenlerinde ayni maci ayri ayri arar; ikisi de eslesirse
+    eksik marketleri (or. 1.5 Ust) birbirinden tamamlar ve kesin MTID=89 KG Var
+    oranina her zaman oncelik verir.
+    """
     if not legal_bulten:
         return {}
 
-    best_entry = None
-    best_score = 0.0
+    best_by_src = {}
+    score_by_src = {}
 
     for item in legal_bulten:
         if kickoff_ts and item.get("ts"):
@@ -631,15 +649,43 @@ def lookup_legal_odds_for_match(home_name, away_name, kickoff_ts, legal_bulten):
         if sa < 0.52:
             continue
         avg_s = (sh + sa) / 2.0
+        if avg_s < 0.62:
+            continue
         richness = min(0.05, len(item["odds"]) * 0.005)
         total_s = avg_s + richness
-        if total_s > best_score and avg_s >= 0.62:
-            best_score = total_s
-            best_entry = item
+        src_key = item.get("src") or "iddaa"
+        if total_s > score_by_src.get(src_key, 0.0):
+            score_by_src[src_key] = total_s
+            best_by_src[src_key] = item
 
-    if best_entry:
-        return dict(best_entry["odds"])
-    return {}
+    if not best_by_src:
+        return {}
+
+    ordered_srcs = sorted(best_by_src.keys(), key=lambda s: score_by_src[s], reverse=True)
+    primary = best_by_src[ordered_srcs[0]]
+    merged = dict(primary["odds"])
+    has_exact_btts = bool(primary.get("btts_exact"))
+
+    for sec_src in ordered_srcs[1:]:
+        sec = best_by_src[sec_src]
+        sec_odds = sec["odds"]
+        # Kesin MTID=89 KG Var orani varsa fallback degeri duzelt
+        if sec.get("btts_exact") and not has_exact_btts:
+            if "btts_yes" in sec_odds:
+                merged["btts_yes"] = sec_odds["btts_yes"]
+            if "btts_no" in sec_odds:
+                merged["btts_no"] = sec_odds["btts_no"]
+            has_exact_btts = True
+        for k, v in sec_odds.items():
+            if k not in merged:
+                merged[k] = v
+
+    # Birlesim sonrasi tutarlilik kontrolleri
+    if "under35" in merged and "under25" in merged and merged["under35"] >= merged["under25"]:
+        merged.pop("under35", None)
+    if "over15" in merged and "over25" in merged and merged["over15"] >= merged["over25"]:
+        merged.pop("over15", None)
+    return merged
 
 
 # =============================================================================
@@ -1519,7 +1565,7 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
     # 4) 1X CIFTE SANS (Evinde Kaybetmeme Hakimiyeti + Piyasa Onayi)
     # =========================================================================
     h_unb_ok = (h_prof["played"] < 4) or (h_prof["unbeaten_rate"] is not None and h_prof["unbeaten_rate"] >= 0.55)
-    if 0.62 <= poiss["dc1x"] <= 0.88 and h_form_pct >= 40 and h_recent_losses <= 2 and h_unb_ok:
+    if 0.62 <= poiss["dc1x"] <= 0.94 and h_form_pct >= 40 and h_recent_losses <= 2 and h_unb_ok:
         dom_b = 3.0 if (
             h_prof["unbeaten_rate"] is not None and h_prof["unbeaten_rate"] >= 0.72
             and a_prof["loss_rate"] is not None and a_prof["loss_rate"] >= 0.40
@@ -1543,7 +1589,7 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
     a_unb_ok = (a_prof["played"] < 4) or (a_prof["unbeaten_rate"] is not None and a_prof["unbeaten_rate"] >= 0.65)
     if (
         allow_away_picks
-        and 0.66 <= poiss["dcx2"] <= 0.88
+        and 0.66 <= poiss["dcx2"] <= 0.94
         and a_form_pct >= 58
         and a_form_pct >= (h_form_pct + 5)
         and a_recent_losses <= 1
@@ -2826,7 +2872,7 @@ def run_pipeline():
         print(f"[ATLANDI] {today_iso} gunu icin sabah bulteni zaten guncel. API kotasi korundu.")
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.7 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.8 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -3030,7 +3076,7 @@ def run_pipeline():
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam Motor v8.7 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam Motor v8.8 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
