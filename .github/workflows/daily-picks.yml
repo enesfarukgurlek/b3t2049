@@ -1,11 +1,6 @@
 name: KUPON-2049 Gunluk 2 Kupon Analizi
 
 on:
-  schedule:
-    # 07:17 UTC = 10:17 Turkiye saati (ana tarama)
-    - cron: '17 7 * * *'
-    # 07:47 UTC = 10:47 Turkiye saati (yedek tarama - 10:17 basarili olduysa API harcamadan cikar)
-    - cron: '47 7 * * *'
   workflow_dispatch:
     # Actions ekranindan "Run workflow" diyerek istedigin zaman elle calistirabilirsin
 
