@@ -48,5 +48,145 @@
         "won": true
       }
     ]
+  },
+  {
+    "date": "2026-12-08",
+    "mode": "dual_safe",
+    "safe_won": 0,
+    "safe_total": 1,
+    "value_won": 3,
+    "value_total": 3,
+    "radar_won": 7,
+    "radar_total": 8,
+    "matches": [
+      {
+        "match": "West Brom - Cardiff",
+        "league": "Championship (England)",
+        "pick": "MS 1",
+        "odds": 1.43,
+        "score": "1-1",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": false
+      },
+      {
+        "match": "Carrarese - Pisa",
+        "league": "Serie B (Italy)",
+        "pick": "3.5 Alt",
+        "odds": 1.18,
+        "score": "2-0",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "QPR - Wolves",
+        "league": "Championship (England)",
+        "pick": "3.5 Alt",
+        "odds": 1.22,
+        "score": "0-1",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Aston Villa - Paris Saint Germain",
+        "league": "UEFA Champions League",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.2,
+        "score": "1-1",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Viking - Feyenoord",
+        "league": "UEFA Champions League",
+        "pick": "1X Çifte Şans",
+        "odds": 1.28,
+        "score": "3-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Sıkı ön istatistik eşiklerini geçemedi",
+        "won": true
+      },
+      {
+        "match": "Villarreal - Sabah FA",
+        "league": "UEFA Champions League",
+        "pick": "Ev 1.5 Üst",
+        "odds": 1.12,
+        "score": "4-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var oranı @3.34 (> 1.72 tavan)",
+        "won": true
+      },
+      {
+        "match": "AEK Athens FC - Galatasaray",
+        "league": "UEFA Champions League",
+        "pick": "1X Çifte Şans",
+        "odds": 1.37,
+        "score": "3-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": true
+      },
+      {
+        "match": "AS Roma - Sporting CP",
+        "league": "UEFA Champions League",
+        "pick": "1.5 Üst",
+        "odds": 1.24,
+        "score": "0-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Deplasman net piyasa favorisi değil (MS2 @4.73)",
+        "won": false
+      },
+      {
+        "match": "Barcelona - Manchester City",
+        "league": "UEFA Champions League",
+        "pick": "1X Çifte Şans",
+        "odds": 1.24,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var oranı @2.59 (> 1.72 tavan)",
+        "won": true
+      },
+      {
+        "match": "Bayern München - Slavia Praha",
+        "league": "UEFA Champions League",
+        "pick": "Ev 1.5 Üst",
+        "odds": 1.12,
+        "score": "3-5",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": true
+      },
+      {
+        "match": "Manchester United - RB Leipzig",
+        "league": "UEFA Champions League",
+        "pick": "1X Çifte Şans",
+        "odds": 1.22,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": true
+      },
+      {
+        "match": "Napoli - Club Brugge KV",
+        "league": "UEFA Champions League",
+        "pick": "1X Çifte Şans",
+        "odds": 1.14,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var oranı @2.67 (> 1.72 tavan)",
+        "won": true
+      }
+    ]
   }
 ]
