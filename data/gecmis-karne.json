@@ -188,5 +188,145 @@
         "won": true
       }
     ]
+  },
+  {
+    "date": "2026-12-09",
+    "mode": "dual_safe",
+    "safe_won": 1,
+    "safe_total": 2,
+    "value_won": 2,
+    "value_total": 2,
+    "radar_won": 4,
+    "radar_total": 8,
+    "matches": [
+      {
+        "match": "Arsenal - Real Madrid",
+        "league": "UEFA Champions League",
+        "pick": "1X Çifte Şans",
+        "odds": 1.31,
+        "score": "2-4",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": false
+      },
+      {
+        "match": "Castellón - Eibar",
+        "league": "Segunda División (Spain)",
+        "pick": "3.5 Alt",
+        "odds": 1.25,
+        "score": "2-0",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Catanzaro - Virtus Entella",
+        "league": "Serie B (Italy)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.17,
+        "score": "3-1",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Lincoln - Stoke City",
+        "league": "Championship (England)",
+        "pick": "3.5 Alt",
+        "odds": 1.14,
+        "score": "2-0",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Real Betis - Como",
+        "league": "UEFA Champions League",
+        "pick": "KG Var",
+        "odds": 1.33,
+        "score": "0-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": false
+      },
+      {
+        "match": "Slovan Bratislava - Shakhtar Donetsk",
+        "league": "UEFA Champions League",
+        "pick": "3.5 Alt",
+        "odds": 1.29,
+        "score": "0-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Sıkı ön istatistik eşiklerini geçemedi",
+        "won": true
+      },
+      {
+        "match": "Borussia Dortmund - Inter",
+        "league": "UEFA Champions League",
+        "pick": "KG Var",
+        "odds": 1.28,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": true
+      },
+      {
+        "match": "Lask Linz - Fenerbahçe",
+        "league": "UEFA Champions League",
+        "pick": "KG Var",
+        "odds": 1.32,
+        "score": "2-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": true
+      },
+      {
+        "match": "Lens - Bodo/Glimt",
+        "league": "UEFA Champions League",
+        "pick": "KG Var",
+        "odds": 1.27,
+        "score": "4-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": false
+      },
+      {
+        "match": "Liverpool - FC Porto",
+        "league": "UEFA Champions League",
+        "pick": "1X Çifte Şans",
+        "odds": 1.02,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Model–Piyasa sapması %23 (> %10 kilidi)",
+        "won": false
+      },
+      {
+        "match": "PSV Eindhoven - Atletico Madrid",
+        "league": "UEFA Champions League",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.14,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": true
+      },
+      {
+        "match": "VfB Stuttgart - Lille",
+        "league": "UEFA Champions League",
+        "pick": "1X Çifte Şans",
+        "odds": 1.18,
+        "score": "0-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Model–Piyasa sapması %14 (> %10 kilidi)",
+        "won": false
+      }
+    ]
   }
 ]
