@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.10 - Radar Secimine Ozel Net Elenme Gerekcesi + 1.5 Ust On Bulten Ayari)
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.11 - 4'lu KG Var Ozel Kuponu + Saf Kalite Siralamasi + 2. Lig 1X %68 Direnc + Rezerv Takim Korumasi)
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -45,6 +45,7 @@ TR_TZ = timezone(timedelta(hours=3))
 # =============================================================================
 SAFE1_COUPON_SIZE = 3
 SAFE2_COUPON_SIZE = 3
+BTTS_COUPON_SIZE = 4
 SCORECARD_START_DATE = "2026-12-06"
 
 # Saat siniri: 09:00 - 23:15 TR (Gece yarisi / Amerika sabaha karsi maclarini eler)
@@ -232,6 +233,9 @@ AWAY_DC_MAX_MS2_ODD = 2.05        # X2 icin deplasman canli 1-X-2 piyasasinda ne
 HOME_DC_MAX_MS1_ODD = 2.75        # 1X icin ev sahibi asiri underdog (>2.75) olmamali
 MIN_SAFE1_SCORE = 78.0            # Zorla doldurma yasagi: Saglam 1 kalite tabani
 MIN_SAFE2_SCORE = 74.0            # Zorla doldurma yasagi: Saglam 2 kalite tabani
+MIN_BTTS_COUPON_SCORE = 73.0      # 4'lu KG Var Ozel kupon kalite tabani (1.28-1.72 bandi)
+TIER1_HOME_UNBEATEN_MIN = 0.55    # 1. Liglerde 1X icin ic saha kaybetmeme baraji
+TIER2_HOME_UNBEATEN_MIN = 0.68    # 2. Liglerde 1X icin yuksek ic saha kaybetmeme baraji
 
 # API-Football Kayan Pencere Hiz Limiti (10 istek/dk -> guvenli 9 istek / 63 sn)
 MAX_REQ_PER_WINDOW = 9
@@ -390,6 +394,47 @@ def normalize_team_name(name):
     if not tokens:
         tokens = s.split()
     return " ".join(tokens)
+
+_RESERVE_NAMED_PATTERNS = (
+    "castilla",
+    "barca atletic",
+    "barcelona atletic",
+    "sevilla atletico",
+    "valencia mestalla",
+    "club nxt",
+    "rsca futures",
+    "sl16",
+)
+
+
+def is_reserve_team(name):
+    """
+    Jong AZ/Ajax/PSV/Utrecht, II/III, B, U19/U21/U23, Reserves, Castilla,
+    Club NXT gibi rezerv/altyapi takimlarini tespit eder.
+    Not: Athletic Club, Atletico Madrid, RB Leipzig gibi as takimlara kesinlikle takilmaz.
+    """
+    if not name:
+        return False
+    s = str(name).translate(_TR_MAP)
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode("ascii").lower()
+    s = re.sub(r"[^a-z0-9\s]", " ", s)
+    s = " ".join(s.split())
+    if not s:
+        return False
+    if re.match(r"^jong\s+", s):
+        return True
+    if re.search(r"\b(ii|iii|u19|u20|u21|u23|reserves?)\b", s):
+        return True
+    if re.search(r"\sb$", s):
+        return True
+    for pat in _RESERVE_NAMED_PATTERNS:
+        if pat in s:
+            return True
+    return False
+
+
+def is_reserve_match(home_name, away_name):
+    return is_reserve_team(home_name) or is_reserve_team(away_name)
 
 
 def team_similarity(name_a, name_b):
@@ -975,8 +1020,10 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
         try:
             prev_date = prev.get("date")
             prev_picks = prev.get("picks") or []
+            prev_btts = prev.get("btts_picks") or ((prev.get("coupons") or {}).get("btts") or {}).get("picks") or []
             prev_radar_raw = prev.get("uefa_radar") or []
             official_fids = {p.get("fixture_id") for p in prev_picks if p.get("fixture_id")}
+            btts_fids = {b.get("fixture_id") for b in prev_btts if isinstance(b, dict) and b.get("fixture_id")}
             # Resmi kuponda zaten yer alan maclari radardan tekrar ekleme (tekil kayit)
             prev_extra_radar = [
                 r for r in prev_radar_raw
@@ -985,9 +1032,9 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
 
             if prev_date and prev_date < SCORECARD_START_DATE:
                 print(f"[KARNE] {prev_date} baslangic tarihinden ({SCORECARD_START_DATE}) once oldugu icin karneye islenmedi.")
-            elif prev_date and prev_date >= SCORECARD_START_DATE and prev_date < today_iso and prev_date not in graded_dates and (prev_picks or prev_extra_radar):
+            elif prev_date and prev_date >= SCORECARD_START_DATE and prev_date < today_iso and prev_date not in graded_dates and (prev_picks or prev_btts or prev_extra_radar):
                 if API_QUOTA["remaining"] is None or API_QUOTA["remaining"] > 15:
-                    target_ids = official_fids | {r.get("fixture_id") for r in prev_extra_radar if r.get("fixture_id")}
+                    target_ids = official_fids | btts_fids | {r.get("fixture_id") for r in prev_extra_radar if r.get("fixture_id")}
                     if target_ids:
                         # Free planda %100 calisan date parametresiyle onceki gunun tum biten maclarini tek istekte cek
                         fx_list = api_get("/fixtures", {"date": prev_date, "timezone": "Europe/Istanbul"}, api_key)
@@ -1007,6 +1054,7 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
                                 "mode": prev.get("mode") or "dual_safe",
                                 "safe_won": 0, "safe_total": 0,
                                 "value_won": 0, "value_total": 0,
+                                "btts_won": 0, "btts_total": 0,
                                 "radar_won": 0, "radar_total": 0,
                                 "matches": []
                             }
@@ -1039,10 +1087,39 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
                                     "won": won
                                 })
 
-                            # 2) Kupon disi Avrupa Radari maclari (ayri 'radar' etiketi ve sayaciyla)
+                            # 2) Alternatif 4'lu KG Var Ozel Kuponu (bagimsiz 'btts' sayaci ve etiketiyle)
+                            btts_graded_pairs = set()
+                            for b in prev_btts:
+                                if not isinstance(b, dict):
+                                    continue
+                                fid = b.get("fixture_id")
+                                if fid not in score_map:
+                                    continue
+                                hg, ag = score_map[fid]
+                                won = evaluate_pick_outcome(b.get("pick_key") or "btts_yes", hg, ag)
+                                if won is None:
+                                    continue
+                                day_record["btts_total"] += 1
+                                if won:
+                                    day_record["btts_won"] += 1
+                                btts_graded_pairs.add((fid, b.get("pick_key") or "btts_yes"))
+                                day_record["matches"].append({
+                                    "match": f"{b.get('home')} - {b.get('away')}",
+                                    "league": b.get("league") or "",
+                                    "pick": b.get("pick") or "KG Var",
+                                    "odds": b.get("odds"),
+                                    "score": f"{hg}-{ag}",
+                                    "coupon": "btts",
+                                    "is_official": False,
+                                    "won": won
+                                })
+
+                            # 3) Kupon disi Lig & Avrupa Radari maclari (ayri 'radar' etiketi ve sayaciyla)
                             for r in prev_extra_radar:
                                 fid = r.get("fixture_id")
                                 if fid not in score_map:
+                                    continue
+                                if (fid, r.get("pick_key")) in btts_graded_pairs:
                                     continue
                                 hg, ag = score_map[fid]
                                 won = evaluate_pick_outcome(r.get("pick_key"), hg, ag)
@@ -1063,7 +1140,7 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
                                     "won": won
                                 })
 
-                            if (day_record["safe_total"] + day_record["value_total"] + day_record["radar_total"]) > 0:
+                            if (day_record["safe_total"] + day_record["value_total"] + day_record["btts_total"] + day_record["radar_total"]) > 0:
                                 history.append(day_record)
                                 history = history[-14:]
                                 os.makedirs(os.path.dirname(karne_path), exist_ok=True)
@@ -1073,6 +1150,7 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
                                     f"[KARNE] {prev_date} sonuclari islendi: "
                                     f"S1 {day_record['safe_won']}/{day_record['safe_total']} | "
                                     f"S2 {day_record['value_won']}/{day_record['value_total']} | "
+                                    f"KG4 {day_record['btts_won']}/{day_record['btts_total']} | "
                                     f"Radar {day_record['radar_won']}/{day_record['radar_total']}"
                                 )
                         else:
@@ -1088,6 +1166,8 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
     st = sum(d.get("safe_total", 0) for d in recent7)
     vw = sum(d.get("value_won", 0) for d in recent7)
     vt = sum(d.get("value_total", 0) for d in recent7)
+    bw = sum(d.get("btts_won", 0) for d in recent7)
+    bt = sum(d.get("btts_total", 0) for d in recent7)
     rw = sum(d.get("radar_won", 0) for d in recent7)
     rt = sum(d.get("radar_total", 0) for d in recent7)
     last_day = recent7[-1]
@@ -1103,11 +1183,14 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
         "safe1_total": st,
         "safe2_won": vw,
         "safe2_total": vt,
+        "btts_won": bw,
+        "btts_total": bt,
         "radar_won": rw,
         "radar_total": rt,
         "last_date": last_day.get("date"),
         "last_safe1": f"{last_day.get('safe_won', 0)}/{last_day.get('safe_total', 0)}",
         "last_safe2": f"{last_day.get('value_won', 0)}/{last_day.get('value_total', 0)}",
+        "last_btts": f"{last_day.get('btts_won', 0)}/{last_day.get('btts_total', 0)}",
         "last_radar": f"{last_day.get('radar_won', 0)}/{last_day.get('radar_total', 0)}",
     }
     return summary, history
@@ -1563,6 +1646,7 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
         "league": f"{league_name}" + (f" ({country})" if country and country != "World" else ""),
         "is_tier1": is_tier1,
         "is_volatile": is_volatile,
+        "is_reserve_match": is_reserve_match(home_name, away_name),
         "home_id": home_id,
         "away_id": away_id,
         "home_congested": home_cong_note,
@@ -1714,7 +1798,8 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
     # =========================================================================
     # 4) 1X CIFTE SANS (Evinde Kaybetmeme Hakimiyeti + Piyasa Onayi)
     # =========================================================================
-    h_unb_ok = (h_prof["played"] < 4) or (h_prof["unbeaten_rate"] is not None and h_prof["unbeaten_rate"] >= 0.55)
+    min_home_unb = TIER1_HOME_UNBEATEN_MIN if is_tier1 else TIER2_HOME_UNBEATEN_MIN
+    h_unb_ok = (h_prof["played"] < 4) or (h_prof["unbeaten_rate"] is not None and h_prof["unbeaten_rate"] >= min_home_unb)
     if 0.62 <= poiss["dc1x"] <= 0.94 and h_form_pct >= 40 and h_recent_losses <= 2 and h_unb_ok:
         dom_b = 3.0 if (
             h_prof["unbeaten_rate"] is not None and h_prof["unbeaten_rate"] >= 0.72
@@ -1915,7 +2000,11 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
                 h_cs is not None and a_cs is not None and h_cs <= 0.25 and a_cs <= 0.25
                 and h_fts is not None and a_fts is not None and h_fts <= 0.22 and a_fts <= 0.22
             ) else 0.0
-            h2h_b = 3.5 if (h2h_count >= 3 and h2h_btts >= 3) else (1.5 if (h2h_count >= 3 and h2h_btts == 2) else 0.0)
+            # H2H gol ortalamasi 2.2 altindaysa (or. 1.8 gol) KG Var H2H bonusu kesilir ve hafif fren uygulanir
+            if h2h_count >= 3 and h2h_avg_goals is not None and h2h_avg_goals < 2.20:
+                h2h_b = -2.0
+            else:
+                h2h_b = 3.5 if (h2h_count >= 3 and h2h_btts >= 3) else (1.5 if (h2h_count >= 3 and h2h_btts == 2) else 0.0)
             rot_pen = -3.0 if (home_cong_note or away_cong_note) else 0.0
             est_b = estimate_fair_odd(poiss["btts_yes"])
             btts_sweet_b = 6.0 if (BTTS_SWEET_MIN <= est_b <= BTTS_SWEET_MAX) else (2.0 if BTTS_MIN_ODDS <= est_b <= BTTS_MAX_ODDS else 0.0)
@@ -2107,7 +2196,7 @@ def _derive_anchored_promoted_odd(pk, market_odds_dict, match_info):
     return None, None
 
 
-def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_iddaa=False):
+def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_iddaa=False, min_score_floor=None):
     """
     v8.4 SIKI PIYASA KILIDI:
     1) Canli piyasa orani olmayan (saf 'Model') HICBIR secim gecemez.
@@ -2204,12 +2293,12 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
     sweet_bonus = 5.0 if (sweet_min <= odd <= sweet_max) else 0.0
     btts_parity_bonus = 0.0
     if is_btts and src == "piyasa":
-        if consensus_prob >= 0.60:
-            btts_parity_bonus = 11.5
-        elif consensus_prob >= 0.56:
-            btts_parity_bonus = 8.5
+        if consensus_prob >= 0.62:
+            btts_parity_bonus = 5.5
+        elif consensus_prob >= 0.58:
+            btts_parity_bonus = 4.0
         else:
-            btts_parity_bonus = 5.0
+            btts_parity_bonus = 2.5
 
     tier_bonus = 3.0 if match_info.get("is_tier1") else -4.0
     vol_pen = -5.0 if match_info.get("is_volatile") else 0.0
@@ -2217,7 +2306,8 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
     confidence = int(round(min(89, max(57, consensus_prob * 100.0))))
     final_score = round((consensus_prob * 100.0) + agreement_bonus + live_bonus + sweet_bonus + btts_parity_bonus + tier_bonus + vol_pen + profile_delta, 2)
 
-    if final_score < MIN_SAFE2_SCORE:
+    score_floor = MIN_SAFE2_SCORE if min_score_floor is None else min_score_floor
+    if final_score < score_floor:
         return None
 
     out = dict(angle)
@@ -2365,6 +2455,7 @@ def diagnose_radar_pick_rejection(best_lean, ctx, market_odds_dict, existing_rea
         "Konferans Ligi 3 maç sınırı",
         "İlk 6 kupon sıralamasının",
         "Canlı İddaa/piyasa oranı eşleşmedi",
+        "Rezerv/B takım",
     )
     if existing_reason and any(m in existing_reason for m in preserve_markers):
         return existing_reason
@@ -2447,7 +2538,8 @@ def diagnose_radar_pick_rejection(best_lean, ctx, market_odds_dict, existing_rea
             return "2.5 Alt: Son 5 maç / H2H gol patlama riski var"
 
     elif pk == "dc1x":
-        h_unb_ok = (h_prof["played"] < 4) or (h_prof["unbeaten_rate"] is not None and h_prof["unbeaten_rate"] >= 0.55)
+        req_unb = TIER1_HOME_UNBEATEN_MIN if (lid in TR_EU_TIER1_LEAGUES) else TIER2_HOME_UNBEATEN_MIN
+        h_unb_ok = (h_prof["played"] < 4) or (h_prof["unbeaten_rate"] is not None and h_prof["unbeaten_rate"] >= req_unb)
         if poiss["dc1x"] < 0.62:
             return f"1X: Model ihtimali %{int(round(poiss['dc1x']*100))} (< %62 eşiği)"
         if poiss["dc1x"] > 0.94:
@@ -2458,7 +2550,7 @@ def diagnose_radar_pick_rejection(best_lean, ctx, market_odds_dict, existing_rea
             return f"1X: Ev sahibi son 5 maçta {h_losses} yenilgi aldı"
         if not h_unb_ok:
             unb_pct = int(round((h_prof["unbeaten_rate"] or 0.0) * 100))
-            return f"1X: Evinde kaybetmeme oranı %{unb_pct} (< %55 eşiği)"
+            return f"1X: Evinde kaybetmeme oranı %{unb_pct} (< %{int(round(req_unb*100))} eşiği)"
 
     elif pk == "dcx2":
         if lid in NO_AWAY_PICK_LEAGUES:
@@ -2950,14 +3042,13 @@ def _format_time_window(picks):
 
 def select_two_safe_coupons(safe_pool):
     """
-    v8.4 YAKIN SAATLI & KALITE TABANLI KUPON SECICI:
+    v8.11 SAF KALITE ONCELIKLI KUPON SECICI:
+    - Saat yakinligi ugruna dusuk puanli mac one alinmaz; en yuksek kaliteli maclar
+      her zaman once SAĞLAM 1'e, kalan en iyiler SAĞLAM 2'ye yerlesir.
+    - Saat farki yalnizca birebir ayni kalite puaninda ufak esitlik bozucu ve kupon ici
+      kronolojik siralama icin kullanilir.
     - Kalite tabaninin (MIN_SAFE2_SCORE) altindaki hicbir mac zorla kupona alinmaz.
-    - Yeterli mac varsa (or. 6+ aday) en yuksek puanli adaylar icinden hem kaliteyi koruyan
-      hem de kupon ici mac saat farkini (bekleme suresini) minimize eden iki ayri 3'lu kupon kurar.
-    - Zayif bulten gunlerinde (or. 2-3 kaliteli mac varsa) zorla 6 mac doldurmaz; yalnizca
-      kriteri gecen maclari saat sirasina gore sunar.
     """
-    # Sadece kalite tabanini gecen benzersiz maclari al
     seen_fids = set()
     qualified = []
     for item in sorted(safe_pool, key=lambda x: x["score_rank"], reverse=True):
@@ -2972,8 +3063,7 @@ def select_two_safe_coupons(safe_pool):
     if not qualified:
         return [], []
 
-    # En iyi 12 kaliteli aday uzerinde saat yakinligi + kalite optimizasyonu yap
-    top_pool = qualified[:12]
+    top_pool = qualified[:14]
     n_pool = len(top_pool)
 
     def is_s1_eligible(p):
@@ -3007,10 +3097,12 @@ def select_two_safe_coupons(safe_pool):
                 return False
         return True
 
-    def group_objective(idxs):
+    def group_quality(idxs):
         grp = [top_pool[i] for i in idxs]
         avg_sc = sum(p["score_rank"] for p in grp) / len(grp)
-        return avg_sc - _time_spread_penalty(grp), avg_sc
+        # Saat farki kaliteyi asla ezmez (0.001 esitlik bozucu)
+        tie_pen = _time_spread_penalty(grp) * 0.001
+        return round(avg_sc, 4), -tie_pen
 
     def global_league_ok(idxs_a, idxs_b):
         lg_cnt = defaultdict(int)
@@ -3034,71 +3126,63 @@ def select_two_safe_coupons(safe_pool):
             c = dict(top_pool[i])
             c["coupon_type"] = coupon_tag
             grp.append(c)
-        # Kupon icindeki maclari kronolojik (en erken -> en gec) sirala
         grp.sort(key=_kickoff_minutes)
         return grp
 
-    # 1) 6+ kaliteli aday varsa iki ayri 3'lu kuponu (SAĞLAM 1 + SAĞLAM 2) saat yakinligina gore ortak optimize et
+    # 1) 6+ kaliteli aday varsa SAĞLAM 1 kalitesini kesin olarak maksimize eden 3+3 ciftini sec
     if n_pool >= (SAFE1_COUPON_SIZE + SAFE2_COUPON_SIZE):
-        for local_lg_cap, max_mk_cap in ((1, 2), (2, 2), (2, 3)):
+        for local_lg_cap, max_mk_cap in ((1, 2), (1, 3), (2, 2), (2, 3)):
             c1_list = []
             c2_list = []
             for comb in combinations(range(n_pool), SAFE1_COUPON_SIZE):
                 mask = 0
                 for i in comb:
                     mask |= (1 << i)
-                obj, avg_sc = group_objective(comb)
+                avg_sc, tie_val = group_quality(comb)
                 if coupon_valid(comb, strict_safe1=True, max_per_league_local=local_lg_cap, max_market_local=max_mk_cap):
-                    c1_list.append((obj, avg_sc, mask, comb))
+                    c1_list.append((avg_sc, tie_val, mask, comb))
                 if coupon_valid(comb, strict_safe1=False, max_per_league_local=local_lg_cap, max_market_local=max_mk_cap):
-                    c2_list.append((obj, avg_sc, mask, comb))
+                    c2_list.append((avg_sc, tie_val, mask, comb))
 
             if c1_list and c2_list:
-                c1_list.sort(key=lambda x: x[0], reverse=True)
-                c2_list.sort(key=lambda x: x[0], reverse=True)
+                c1_list.sort(key=lambda x: (x[0], x[1]), reverse=True)
+                c2_list.sort(key=lambda x: (x[0], x[1]), reverse=True)
                 best_pair = None
-                best_total = -1e9
-                for obj1, avg1, m1, comb1 in c1_list:
-                    # Ust sinir budamasi
-                    if obj1 + c2_list[0][0] <= best_total:
+                best_key = None
+                for avg1, tie1, m1, comb1 in c1_list:
+                    if best_key is not None and avg1 < best_key[0]:
                         break
-                    for obj2, avg2, m2, comb2 in c2_list:
-                        tot_obj = obj1 + obj2
-                        if tot_obj <= best_total:
-                            break
+                    for avg2, tie2, m2, comb2 in c2_list:
                         if (m1 & m2) != 0:
                             continue
                         if not global_league_ok(comb1, comb2):
                             continue
-                        # Ikisi de SAĞLAM 1 kriterini sagliyorsa ortalamasi yuksek olani SAĞLAM 1 yap
-                        c2_also_s1 = coupon_valid(comb2, strict_safe1=True, max_per_league_local=local_lg_cap, max_market_local=max_mk_cap)
-                        if c2_also_s1 and avg2 > avg1:
-                            pair_ordered = (comb2, comb1)
-                        else:
-                            pair_ordered = (comb1, comb2)
-                        best_total = tot_obj
-                        best_pair = pair_ordered
+                        # SAĞLAM 1 her zaman en yuksek ortalamali 3'lu olur; ardindan SAĞLAM 2 maksimize edilir
+                        cand_key = (avg1, avg2, tie1 + tie2)
+                        if best_key is None or cand_key > best_key:
+                            best_key = cand_key
+                            best_pair = (comb1, comb2)
                         break
 
                 if best_pair is not None:
                     return finalize_group(best_pair[0], "safe1"), finalize_group(best_pair[1], "safe2")
 
     # 2) Daha az kaliteli mac olan gunlerde (or. 1-5 mac) zorla doldurma YOK!
-    # Once SAĞLAM 1 icin en iyi yakin saatli (en fazla 3 mac) grubu sec
+    # Once SAĞLAM 1 icin en yuksek kaliteli (en fazla 3 mac) grubu sec
     s1_indices = [i for i in range(n_pool) if is_s1_eligible(top_pool[i])]
     chosen_s1 = ()
     if s1_indices:
         target1 = min(SAFE1_COUPON_SIZE, len(s1_indices))
         for k_try in range(target1, 0, -1):
-            for local_lg_cap, max_mk_cap in ((1, 2), (2, 2), (2, 3)):
+            for local_lg_cap, max_mk_cap in ((1, 2), (1, 3), (2, 2), (2, 3)):
                 best_c1 = None
-                best_o1 = -1e9
+                best_k1 = None
                 for comb in combinations(s1_indices, k_try):
                     if not coupon_valid(comb, strict_safe1=True, max_per_league_local=local_lg_cap, max_market_local=max_mk_cap):
                         continue
-                    obj1, _ = group_objective(comb)
-                    if obj1 > best_o1:
-                        best_o1 = obj1
+                    k1 = group_quality(comb)
+                    if best_k1 is None or k1 > best_k1:
+                        best_k1 = k1
                         best_c1 = comb
                 if best_c1 is not None:
                     chosen_s1 = best_c1
@@ -3112,17 +3196,17 @@ def select_two_safe_coupons(safe_pool):
     if rem_indices:
         target2 = min(SAFE2_COUPON_SIZE, len(rem_indices))
         for k_try in range(target2, 0, -1):
-            for local_lg_cap, max_mk_cap in ((1, 2), (2, 2), (2, 3)):
+            for local_lg_cap, max_mk_cap in ((1, 2), (1, 3), (2, 2), (2, 3)):
                 best_c2 = None
-                best_o2 = -1e9
+                best_k2 = None
                 for comb in combinations(rem_indices, k_try):
                     if not coupon_valid(comb, strict_safe1=False, max_per_league_local=local_lg_cap, max_market_local=max_mk_cap):
                         continue
                     if not global_league_ok(chosen_s1, comb):
                         continue
-                    obj2, _ = group_objective(comb)
-                    if obj2 > best_o2:
-                        best_o2 = obj2
+                    k2 = group_quality(comb)
+                    if best_k2 is None or k2 > best_k2:
+                        best_k2 = k2
                         best_c2 = comb
                 if best_c2 is not None:
                     chosen_s2 = best_c2
@@ -3131,6 +3215,72 @@ def select_two_safe_coupons(safe_pool):
                 break
 
     return finalize_group(chosen_s1, "safe1"), finalize_group(chosen_s2, "safe2")
+
+
+def select_btts_coupon(btts_pool, max_size=BTTS_COUPON_SIZE):
+    """
+    Alternatif 4'lu KG Var Ozel Kuponu secici:
+    - Sadece 1.28-1.72 yasal oran bandinda piyasa onayi alan ve siki KG Var
+      kriterlerini gecen maclari alir (zorla 4 mac doldurma YOK!).
+    - SAĞLAM 1/2 ile kesisime izin verilir; rezerv takimlar da yalnizca bu
+      havuzda mantikli secimse yer alabilir.
+    - Saf kalite puani sirasiyla secer, kronolojik olarak sunar.
+    """
+    seen_fids = set()
+    qualified = []
+    for item in sorted(btts_pool, key=lambda x: x["score_rank"], reverse=True):
+        fid = item.get("fixture_id")
+        if fid in seen_fids:
+            continue
+        if item.get("score_rank", 0.0) < MIN_BTTS_COUPON_SCORE:
+            continue
+        seen_fids.add(fid)
+        qualified.append(item)
+
+    if not qualified:
+        return []
+
+    chosen = []
+    lg_cnt = defaultdict(int)
+    # 1. tur: yerel lig basi en fazla 2 mac (UEFA CL/EL limitsiz, Konferans max 3)
+    for item in qualified:
+        if len(chosen) >= max_size:
+            break
+        lid = item["league_id"]
+        if lid in UEFA_UNLIMITED_LEAGUES:
+            cap = max_size
+        elif lid == UEFA_CONFERENCE_LEAGUE_ID:
+            cap = MAX_UECL_GLOBAL_PICK
+        else:
+            cap = 2
+        if lg_cnt[lid] >= cap:
+            continue
+        lg_cnt[lid] += 1
+        c = dict(item)
+        c["coupon_type"] = "btts"
+        chosen.append(c)
+
+    # 2. tur: yeterli farkli lig yoksa kaliteli yerel lig adaylarindan 3. maca esne
+    if len(chosen) < max_size:
+        chosen_fids = {x["fixture_id"] for x in chosen}
+        for item in qualified:
+            if len(chosen) >= max_size:
+                break
+            if item["fixture_id"] in chosen_fids:
+                continue
+            lid = item["league_id"]
+            if lid == UEFA_CONFERENCE_LEAGUE_ID and lg_cnt[lid] >= MAX_UECL_GLOBAL_PICK:
+                continue
+            if lid not in UEFA_UNLIMITED_LEAGUES and lg_cnt[lid] >= 3:
+                continue
+            lg_cnt[lid] += 1
+            chosen_fids.add(item["fixture_id"])
+            c = dict(item)
+            c["coupon_type"] = "btts"
+            chosen.append(c)
+
+    chosen.sort(key=_kickoff_minutes)
+    return chosen
 
 
 def calc_total_odds(picks):
@@ -3203,7 +3353,7 @@ def maybe_polish_with_gemini(picks, gemini_key):
         for local_i, p in enumerate(chunk):
             compact.append({
                 "index": local_i,
-                "coupon": "Sağlam 1" if p["coupon_type"] == "safe1" else ("Sağlam 2" if p["coupon_type"] == "safe2" else "Lig & Avrupa Radarı (Test)"),
+                "coupon": "Sağlam 1" if p["coupon_type"] == "safe1" else ("Sağlam 2" if p["coupon_type"] == "safe2" else ("KG Var Özel (4'lü)" if p["coupon_type"] == "btts" else "Lig & Avrupa Radarı (Test)")),
                 "match": f"{p['home']} - {p['away']}",
                 "league": p["league"],
                 "pick": p["pick"],
@@ -3263,7 +3413,7 @@ def run_pipeline():
         print(f"[ATLANDI] {today_iso} gunu icin sabah bulteni zaten guncel. API kotasi korundu.")
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.10 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.11 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -3334,6 +3484,7 @@ def run_pipeline():
     # 6. Canli Iddaa/Nesine piyasa onayiyla (anti-tuzak filtresiyle) puanla
     safe_pre.sort(key=lambda x: x[0], reverse=True)
     safe_pool = []
+    btts_pool = []          # Alternatif 4'lu KG Var ozel havuzu (rezerv takimlar burada serbest!)
     live_matched_count = 0
     fallback_odds_used = 0
     rejected_trap_count = 0
@@ -3351,6 +3502,24 @@ def run_pipeline():
 
         market_odds_cache[fid] = (m_odds, is_live)
 
+        # 6a) Alternatif 4'lu KG Var ozel havuzu (1.28-1.72 yasal oran bandi; rezerv takimlar mantikliysa girebilir)
+        for ang in info["safe_angles"]:
+            if ang["pick_key"] == "btts_yes":
+                sc_b = score_safe_angle_with_market(
+                    ang, m_odds, info, is_live_iddaa=is_live, min_score_floor=MIN_BTTS_COUPON_SCORE
+                )
+                if sc_b:
+                    b_pick = build_final_pick(info, sc_b, m_odds)
+                    b_pick["coupon_type"] = "btts"
+                    btts_pool.append(b_pick)
+
+        # 6b) Resmi SAĞLAM 1 & SAĞLAM 2 havuzu: Rezerv/B takimlari (Jong, II, B, U21) resmi kuponlara alinmaz!
+        if info.get("is_reserve_match"):
+            rejected_trap_count += 1
+            if info.get("league_id") in RADAR_FEATURED_LEAGUES:
+                reject_reason_map[fid] = "Rezerv/B takım maçı (yalnızca KG 4'lü havuzunda)"
+            continue
+
         best_safe = None
         for ang in info["safe_angles"]:
             sc = score_safe_angle_with_market(ang, m_odds, info, is_live_iddaa=is_live)
@@ -3363,31 +3532,54 @@ def run_pipeline():
             if info.get("league_id") in RADAR_FEATURED_LEAGUES:
                 reject_reason_map[fid] = diagnose_strict_rejection(info, m_odds, is_live)
 
-    print(f"[PIYASA ONAY OZET] {len(evaluated)} aday | {live_matched_count} canli Iddaa eslesmesi | {len(safe_pool)} onayli saglam | {rejected_trap_count} tuzak/uyumsuz elendi")
+    print(f"[PIYASA ONAY OZET] {len(evaluated)} aday | {live_matched_count} canli Iddaa eslesmesi | {len(safe_pool)} onayli saglam | {len(btts_pool)} KG Var ozel | {rejected_trap_count} tuzak/uyumsuz/rezerv elendi")
 
-    # 7. SECIM ONCESI AKTIF SAKATLIK FILTRESI (En iyi ~10 finalist icin)
+    # 7. SECIM ONCESI AKTIF SAKATLIK FILTRESI (En iyi ~10 finalist icin; KG havuzu ayni yaniti 0 ek krediyle kullanir)
     safe_pool.sort(key=lambda x: x["score_rank"], reverse=True)
     filtered_pool = []
+    inj_resp_cache = {}
     inj_checked_count = 0
     for item in safe_pool:
+        fid = item["fixture_id"]
         if inj_checked_count < max_inj_precheck and (API_QUOTA["remaining"] is None or API_QUOTA["remaining"] > 3):
-            inj = api_get("/injuries", {"fixture": item["fixture_id"]}, api_key)
+            inj = api_get("/injuries", {"fixture": fid}, api_key)
+            inj_resp_cache[fid] = inj
             inj_checked_count += 1
             keep = apply_preselection_injury_filter(item, inj)
             if not keep:
                 if item.get("league_id") in RADAR_FEATURED_LEAGUES:
-                    reject_reason_map[item["fixture_id"]] = "Sakatlık/eksik kadro filtresinden elendi"
+                    reject_reason_map[fid] = "Sakatlık/eksik kadro filtresinden elendi"
                 continue
         filtered_pool.append(item)
 
-    # 8. 2 ayri 3'er maclik Saglam Kupon sec
+    # 7b) KG Var 4'lu havuzu icin sakatlik kontrolu (once onbellek -> 0 kredi, kalan butce varsa ilk adaylara bak)
+    btts_pool.sort(key=lambda x: x["score_rank"], reverse=True)
+    filtered_btts_pool = []
+    for item in btts_pool:
+        fid = item["fixture_id"]
+        if fid in inj_resp_cache:
+            keep_b = apply_preselection_injury_filter(item, inj_resp_cache[fid])
+            if not keep_b:
+                continue
+        elif inj_checked_count < max_inj_precheck and (API_QUOTA["remaining"] is None or API_QUOTA["remaining"] > 5):
+            inj = api_get("/injuries", {"fixture": fid}, api_key)
+            inj_resp_cache[fid] = inj
+            inj_checked_count += 1
+            keep_b = apply_preselection_injury_filter(item, inj)
+            if not keep_b:
+                continue
+        filtered_btts_pool.append(item)
+
+    # 8. Saf kalite sirasiyla 2x3 Saglam Kupon + Alternatif 4'lu KG Var Kuponu sec
     safe1_picks, safe2_picks = select_two_safe_coupons(filtered_pool)
     all_picks = safe1_picks + safe2_picks
+    btts_picks = select_btts_coupon(filtered_btts_pool, max_size=BTTS_COUPON_SIZE)
 
     s1_window = _format_time_window(safe1_picks)
     s2_window = _format_time_window(safe2_picks)
+    btts_window = _format_time_window(btts_picks)
 
-    # 9. Resmi kuponlarin analiz metnini uret ve gecici ic bayraklari temizle
+    # 9. Resmi kuponlar ve 4'lu KG Var kuponu icin analiz metni uret ve gecici ic bayraklari temizle
     official_by_fid = {}
     for pick in all_picks:
         pick["analysis"] = build_rule_based_turkish_analysis(pick)
@@ -3396,6 +3588,16 @@ def run_pipeline():
         official_by_fid[pick["fixture_id"]] = pick
         u35_txt = f" | 3.5 Alt @{pick['metrics'].get('odd_under35')}" if pick["metrics"].get("odd_under35") else ""
         print(f"[SECILDI] [{pick['coupon_type'].upper():5s}] {pick['home']} - {pick['away']} ({pick['league']} {pick['kickoff']}) | {pick['pick']} @{pick['odds']} ({pick['odds_source']}) | Uzlasma %{pick['confidence']}{u35_txt}")
+
+    btts_extra_for_gemini = []
+    for bpick in btts_picks:
+        bpick["analysis"] = build_rule_based_turkish_analysis(bpick)
+        for k_tmp in ("home_id", "away_id", "is_tier1", "is_volatile", "ban_safe1", "injury_checked", "kickoff_ts"):
+            bpick.pop(k_tmp, None)
+        off_same = official_by_fid.get(bpick["fixture_id"])
+        if not (off_same and off_same.get("pick_key") == "btts_yes"):
+            btts_extra_for_gemini.append(bpick)
+        print(f"[KG-OZEL] [KG4  ] {bpick['home']} - {bpick['away']} ({bpick['league']} {bpick['kickoff']}) | {bpick['pick']} @{bpick['odds']} ({bpick['odds_source']}) | Uzlasma %{bpick['confidence']}")
 
     # 10. AVRUPA RADARI (Tum taranan CL/EL/ECL maclari — 0 ekstra API kredisi!)
     uefa_radar = []
@@ -3435,12 +3637,18 @@ def run_pipeline():
 
     uefa_radar.sort(key=_kickoff_minutes)
 
-    # Resmi kupon + sadece-radar maclarini tek Gemini isteginde zenginlestir
-    polish_targets = all_picks + radar_only_items
+    # Resmi kupon + KG Var ozel + sadece-radar maclarini Gemini ile zenginlestir
+    polish_targets = all_picks + btts_extra_for_gemini + radar_only_items
     if polish_targets:
         maybe_polish_with_gemini(polish_targets, gemini_key)
     else:
         print("[PAS GUNU] Bugun siki piyasa ve kalite kriterlerini gecen mac yok; karne korunarak Pas bulteni yaziliyor.")
+
+    # Resmi kuponda zaten KG Var olan macin Gemini yorumunu KG 4'lu kopyasina da aktar
+    for bpick in btts_picks:
+        off_same = official_by_fid.get(bpick["fixture_id"])
+        if off_same and off_same.get("pick_key") == "btts_yes":
+            bpick["analysis"] = off_same["analysis"]
 
     # Resmi kupondaki maclarin Gemini tarafindan zenginlestirilen yorumunu radar kopyasina da aktar
     for r_entry in uefa_radar:
@@ -3452,22 +3660,27 @@ def run_pipeline():
 
     safe1_total_odds = calc_total_odds(safe1_picks)
     safe2_total_odds = calc_total_odds(safe2_picks)
+    btts_total_odds = calc_total_odds(btts_picks)
     odds_tag = "Canlı İddaa • TR/Avrupa" if live_matched_count > 0 else "Yasal Oran • TR/Avrupa"
 
     s1_sub = (
-        f"{s1_window} • En yüksek piyasa, form ve kadro uzlaşılı seçimler" if s1_window
+        f"{s1_window} • En yüksek kalite, piyasa ve kadro uzlaşılı seçimler" if s1_window
         else "Bugün sıkı kriterleri geçen ana seçim yok (Pas)"
     )
     s2_sub = (
-        f"{s2_window} • Yakın saatli alternatif sağlam seçimler" if s2_window
+        f"{s2_window} • Alternatif yüksek güvenli sağlam seçimler" if s2_window
         else "Bugün ikinci kupon için yeterli kaliteli maç yok (Pas)"
+    )
+    btts_sub = (
+        f"{btts_window} • 1.28–1.72 yasal oran bandında en güçlü KG Var seçimleri" if btts_window
+        else "Bugün sıkı KG Var kriterlerini geçen maç yok (Pas)"
     )
 
     output = {
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam Motor v8.10 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam + KG4 Motor v8.11 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
@@ -3484,7 +3697,14 @@ def run_pipeline():
                 "total_odds": safe2_total_odds,
                 "picks": safe2_picks,
             },
+            "btts": {
+                "title": "KG VAR ÖZEL",
+                "subtitle": btts_sub,
+                "total_odds": btts_total_odds,
+                "picks": btts_picks,
+            },
         },
+        "btts_picks": btts_picks,
         "uefa_radar": uefa_radar,
         "picks": all_picks,
     }
@@ -3496,6 +3716,7 @@ def run_pipeline():
     print(
         f"[TAMAMLANDI] Saglam 1: {len(safe1_picks)} mac (@{safe1_total_odds}) | "
         f"Saglam 2: {len(safe2_picks)} mac (@{safe2_total_odds}) | "
+        f"KG4 Ozel: {len(btts_picks)} mac (@{btts_total_odds}) | "
         f"Lig & Avrupa Radari: {len(uefa_radar)} mac | "
         f"Harcanan API: {API_QUOTA['used_this_run']} | Kalan: {API_QUOTA['remaining']}"
     )
