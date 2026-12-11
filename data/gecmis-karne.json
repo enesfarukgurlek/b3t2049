@@ -328,5 +328,411 @@
         "won": false
       }
     ]
+  },
+  {
+    "date": "2026-12-10",
+    "mode": "dual_safe",
+    "safe_won": 0,
+    "safe_total": 1,
+    "value_won": 1,
+    "value_total": 1,
+    "radar_won": 23,
+    "radar_total": 34,
+    "matches": [
+      {
+        "match": "HNK Hajduk Split - FC Nordsjaelland",
+        "league": "UEFA Europa Conference League",
+        "pick": "1X Çifte Şans",
+        "odds": 1.26,
+        "score": "0-4",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": false
+      },
+      {
+        "match": "Brighton - Monaco",
+        "league": "UEFA Europa Conference League",
+        "pick": "Ev 1.5 Üst",
+        "odds": 1.3,
+        "score": "2-2",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Kairat Almaty - Universitatea Craiova",
+        "league": "UEFA Europa Conference League",
+        "pick": "3.5 Alt",
+        "odds": 1.13,
+        "score": "0-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": true
+      },
+      {
+        "match": "Anderlecht - 1899 Hoffenheim",
+        "league": "UEFA Europa League",
+        "pick": "KG Var",
+        "odds": 1.31,
+        "score": "1-4",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Model–Piyasa sapması %22 (> %10 kilidi)",
+        "won": true
+      },
+      {
+        "match": "Ararat-Armenia - NEC Nijmegen",
+        "league": "UEFA Europa League",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.02,
+        "score": "2-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": true
+      },
+      {
+        "match": "AZ Alkmaar - Sturm Graz",
+        "league": "UEFA Europa League",
+        "pick": "1X Çifte Şans",
+        "odds": 1.02,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1X Çifte Şans oranı @1.02 (< 1.14 taban)",
+        "won": true
+      },
+      {
+        "match": "Celje - Olympiakos Piraeus",
+        "league": "UEFA Europa League",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.02,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "X2 Çifte Şans oranı @1.02 (< 1.14 taban)",
+        "won": true
+      },
+      {
+        "match": "Hapoel Beer Sheva - Juventus",
+        "league": "UEFA Europa League",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.02,
+        "score": "1-5",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Sakatlık/eksik kadro filtresinden elendi",
+        "won": true
+      },
+      {
+        "match": "Jagiellonia - Crystal Palace",
+        "league": "UEFA Europa League",
+        "pick": "KG Var",
+        "odds": 1.44,
+        "score": "2-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Sakatlık/eksik kadro filtresinden elendi",
+        "won": true
+      },
+      {
+        "match": "Marseille - Celta Vigo",
+        "league": "UEFA Europa League",
+        "pick": "3.5 Alt",
+        "odds": 1.22,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Model–Piyasa sapması %17 (> %10 kilidi)",
+        "won": true
+      },
+      {
+        "match": "Omonia Nicosia - Celtic",
+        "league": "UEFA Europa League",
+        "pick": "KG Var",
+        "odds": 1.37,
+        "score": "2-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": true
+      },
+      {
+        "match": "Rennes - Dinamo Zagreb",
+        "league": "UEFA Europa League",
+        "pick": "3.5 Alt",
+        "odds": 1.4,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Model–Piyasa sapması %29 (> %10 kilidi)",
+        "won": true
+      },
+      {
+        "match": "Brann - SC Braga",
+        "league": "UEFA Europa Conference League",
+        "pick": "3.5 Alt",
+        "odds": 1.36,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1X Çifte Şans oranı @3.63 (> 1.60 tavan)",
+        "won": true
+      },
+      {
+        "match": "FC Copenhagen - FC Lugano",
+        "league": "UEFA Europa Conference League",
+        "pick": "1X Çifte Şans",
+        "odds": 1.13,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": true
+      },
+      {
+        "match": "SC Freiburg - Panathinaikos",
+        "league": "UEFA Europa Conference League",
+        "pick": "KG Var",
+        "odds": 1.58,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Model–Piyasa sapması %18 (> %10 kilidi)",
+        "won": true
+      },
+      {
+        "match": "Getafe - Inter Club d'Escaldes",
+        "league": "UEFA Europa Conference League",
+        "pick": "3.5 Alt",
+        "odds": 1.28,
+        "score": "4-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Sıkı ön istatistik eşiklerini geçemedi",
+        "won": false
+      },
+      {
+        "match": "FC Iberia 1999 - FK Crvena Zvezda",
+        "league": "UEFA Europa Conference League",
+        "pick": "3.5 Alt",
+        "odds": 1.38,
+        "score": "0-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1.5 Üst oranı @1.06 (< 1.14 taban)",
+        "won": true
+      },
+      {
+        "match": "KuPS - CSKA Sofia",
+        "league": "UEFA Europa Conference League",
+        "pick": "3.5 Alt",
+        "odds": 1.28,
+        "score": "0-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Sıkı ön istatistik eşiklerini geçemedi",
+        "won": true
+      },
+      {
+        "match": "Lincoln Red Imps FC - FC Midtjylland",
+        "league": "UEFA Europa Conference League",
+        "pick": "3.5 Alt",
+        "odds": 1.57,
+        "score": "0-4",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": false
+      },
+      {
+        "match": "Riga - Atalanta",
+        "league": "UEFA Europa Conference League",
+        "pick": "KG Var",
+        "odds": 1.55,
+        "score": "1-6",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": true
+      },
+      {
+        "match": "Trabzonspor - FK Jablonec",
+        "league": "UEFA Europa Conference League",
+        "pick": "1X Çifte Şans",
+        "odds": 1.02,
+        "score": "2-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": true
+      },
+      {
+        "match": "AC Milan - Sunderland",
+        "league": "UEFA Europa League",
+        "pick": "3.5 Alt",
+        "odds": 1.16,
+        "score": "3-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": true
+      },
+      {
+        "match": "Bayer Leverkusen - Beşiktaş",
+        "league": "UEFA Europa League",
+        "pick": "1X Çifte Şans",
+        "odds": 1.05,
+        "score": "4-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": true
+      },
+      {
+        "match": "Benfica - OFI",
+        "league": "UEFA Europa League",
+        "pick": "1X Çifte Şans",
+        "odds": 1.21,
+        "score": "6-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Model–Piyasa sapması %14 (> %10 kilidi)",
+        "won": true
+      },
+      {
+        "match": "Bournemouth - Plzen",
+        "league": "UEFA Europa League",
+        "pick": "1X Çifte Şans",
+        "odds": 1.02,
+        "score": "2-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Sakatlık/eksik kadro filtresinden elendi",
+        "won": false
+      },
+      {
+        "match": "Lech Poznan - Ferencvarosi TC",
+        "league": "UEFA Europa League",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.29,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Deplasman net piyasa favorisi değil (MS2 @2.21)",
+        "won": false
+      },
+      {
+        "match": "Levski Sofia - Lillestrom",
+        "league": "UEFA Europa League",
+        "pick": "3.5 Alt",
+        "odds": 1.21,
+        "score": "3-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Model–Piyasa sapması %23 (> %10 kilidi)",
+        "won": false
+      },
+      {
+        "match": "Lyon - Union St. Gilloise",
+        "league": "UEFA Europa League",
+        "pick": "3.5 Alt",
+        "odds": 1.22,
+        "score": "2-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Deplasman net piyasa favorisi değil (MS2 @2.59)",
+        "won": false
+      },
+      {
+        "match": "Real Sociedad - Torreense",
+        "league": "UEFA Europa League",
+        "pick": "1X Çifte Şans",
+        "odds": 1.23,
+        "score": "3-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": true
+      },
+      {
+        "match": "Red Bull Salzburg - Sparta Praha",
+        "league": "UEFA Europa League",
+        "pick": "KG Var",
+        "odds": 1.36,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": false
+      },
+      {
+        "match": "Aarhus - Twente",
+        "league": "UEFA Europa Conference League",
+        "pick": "KG Var",
+        "odds": 1.36,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": false
+      },
+      {
+        "match": "Egnatia Rrogozhinë - Kauno Žalgiris",
+        "league": "UEFA Europa Conference League",
+        "pick": "1X Çifte Şans",
+        "odds": 1.08,
+        "score": "3-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1X Çifte Şans oranı @1.08 (< 1.14 taban)",
+        "won": true
+      },
+      {
+        "match": "Heart Of Midlothian - Borac Banja Luka",
+        "league": "UEFA Europa Conference League",
+        "pick": "1.5 Üst",
+        "odds": 1.05,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1.5 Üst oranı @1.05 (< 1.14 taban)",
+        "won": false
+      },
+      {
+        "match": "Mjallby AIF - Pafos",
+        "league": "UEFA Europa Conference League",
+        "pick": "3.5 Alt",
+        "odds": 1.2,
+        "score": "0-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Model–Piyasa sapması %22 (> %10 kilidi)",
+        "won": true
+      },
+      {
+        "match": "St. Truiden - Ajax",
+        "league": "UEFA Europa Conference League",
+        "pick": "KG Var",
+        "odds": 1.36,
+        "score": "2-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": false
+      },
+      {
+        "match": "FC Thun - Gent",
+        "league": "UEFA Europa Conference League",
+        "pick": "3.5 Alt",
+        "odds": 1.3,
+        "score": "2-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Model–Piyasa sapması %16 (> %10 kilidi)",
+        "won": false
+      }
+    ]
   }
 ]
