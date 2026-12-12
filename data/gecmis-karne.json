@@ -734,5 +734,135 @@
         "won": false
       }
     ]
+  },
+  {
+    "date": "2026-12-11",
+    "mode": "dual_safe",
+    "safe_won": 1,
+    "safe_total": 3,
+    "value_won": 2,
+    "value_total": 2,
+    "btts_won": 0,
+    "btts_total": 0,
+    "radar_won": 3,
+    "radar_total": 6,
+    "matches": [
+      {
+        "match": "De Graafschap - Dordrecht",
+        "league": "Eerste Divisie (Netherlands)",
+        "pick": "KG Var",
+        "odds": 1.39,
+        "score": "2-0",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": false
+      },
+      {
+        "match": "Jong AZ - NAC Breda",
+        "league": "Eerste Divisie (Netherlands)",
+        "pick": "KG Var",
+        "odds": 1.28,
+        "score": "1-2",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Guingamp - Dijon",
+        "league": "Ligue 2 (France)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.24,
+        "score": "0-1",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": false
+      },
+      {
+        "match": "Arminia Bielefeld - 1. FC Kaiserslautern",
+        "league": "2. Bundesliga (Germany)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.14,
+        "score": "2-2",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Boulogne - Rodez",
+        "league": "Ligue 2 (France)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.2,
+        "score": "3-2",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Çorum FK - Amed",
+        "league": "Süper Lig (Turkey)",
+        "pick": "KG Var",
+        "odds": 1.49,
+        "score": "0-4",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": false
+      },
+      {
+        "match": "Antalyaspor - Manisa F.K.",
+        "league": "1. Lig (Turkey)",
+        "pick": "KG Var",
+        "odds": 1.52,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Kalite tabanı (74) altında kaldı",
+        "won": true
+      },
+      {
+        "match": "Hamburger SV - FC Schalke 04",
+        "league": "Bundesliga (Germany)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.24,
+        "score": "1-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Model–Piyasa sapması %18 (> %13 kilidi)",
+        "won": false
+      },
+      {
+        "match": "Udinese - Frosinone",
+        "league": "Serie A (Italy)",
+        "pick": "KG Var",
+        "odds": 1.35,
+        "score": "2-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": true
+      },
+      {
+        "match": "Auxerre - Toulouse",
+        "league": "Ligue 1 (France)",
+        "pick": "KG Var",
+        "odds": 1.52,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": true
+      },
+      {
+        "match": "Elche - Sevilla",
+        "league": "La Liga (Spain)",
+        "pick": "KG Var",
+        "odds": 1.61,
+        "score": "0-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "'1.5 Üst' için canlı piyasa oranı yok",
+        "won": false
+      }
+    ]
   }
 ]
