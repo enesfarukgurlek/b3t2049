@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.12 - Cifte Sans Uclu Kilit (MS Kapali/Sahte Oran Engeli) + Once KG4 Secimi (Ayni Bahis Cakisma Yasagi))
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.13 - Resmi Kuponlarda %100 Canli Piyasa Orani Kilidi + Iddaa sov='0' Duzeltmesi + Dar Kota Dengeli Tarama)
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -610,14 +610,16 @@ def _parse_iddaa_events(events):
                 by_no[str(ono)] = ov
                 ordered_odds.append((oname, ov))
 
-            if mt == 1 and not sov and len(ordered_odds) == 3 and "ms1" not in odds and not any(kw in mname for kw in _NON_FT_OU_KEYWORDS):
+            is_no_sov = sov in ("", "0", "0.0", "0.00", "null", "none")
+
+            if mt == 1 and is_no_sov and len(ordered_odds) == 3 and "ms1" not in odds and not any(kw in mname for kw in _NON_FT_OU_KEYWORDS):
                 o1 = by_name.get("1") or by_no.get("1") or ordered_odds[0][1]
                 ox = by_name.get("0") or by_name.get("x") or by_no.get("2") or ordered_odds[1][1]
                 o2 = by_name.get("2") or by_no.get("3") or ordered_odds[2][1]
                 if o1 and ox and o2:
                     odds["ms1"], odds["msx"], odds["ms2"] = round(o1, 2), round(ox, 2), round(o2, 2)
             elif (
-                not sov
+                is_no_sov
                 and len(ordered_odds) == 3
                 and "dc1x" not in odds
                 and not any(kw in mname for kw in _NON_FT_OU_KEYWORDS)
@@ -630,7 +632,7 @@ def _parse_iddaa_events(events):
                     odds["dc1x"] = round(o1x, 2)
                 if ox2 and ox2 >= 1.12:
                     odds["dcx2"] = round(ox2, 2)
-            elif len(ordered_odds) == 2 and not sov and (mt == 89 or mst == 89):
+            elif len(ordered_odds) == 2 and is_no_sov and (mt == 89 or mst == 89):
                 oy = by_name.get("var") or by_no.get("1") or ordered_odds[0][1]
                 on = by_name.get("yok") or by_no.get("2") or ordered_odds[1][1]
                 if oy:
@@ -639,7 +641,7 @@ def _parse_iddaa_events(events):
                     odds["btts_no"] = round(on, 2)
                 if oy or on:
                     exact_keys.add("btts")
-            elif len(ordered_odds) == 2 and not sov and "btts" not in exact_keys and "btts_yes" not in odds and ("var" in by_name and "yok" in by_name):
+            elif len(ordered_odds) == 2 and is_no_sov and "btts" not in exact_keys and "btts_yes" not in odds and ("var" in by_name and "yok" in by_name):
                 if not any(kw in mname for kw in _NON_FT_OU_KEYWORDS):
                     oy = by_name.get("var") or by_no.get("1") or ordered_odds[0][1]
                     on = by_name.get("yok") or by_no.get("2") or ordered_odds[1][1]
@@ -1323,8 +1325,10 @@ def select_diverse_candidates(upcoming, today_iso, max_total=DEFAULT_MAX_CANDIDA
         for lid in by_lg_r:
             by_lg_r[lid].sort(key=lambda fx: ((fx.get("fixture") or {}).get("timestamp") or 0, (fx.get("fixture") or {}).get("id") or 0))
         sorted_r_lids = sorted(by_lg_r.keys(), key=lambda lid: dom_radar_pool[lid], reverse=True)
-        # Hafta sonu diger 1. liglere de (Hollanda, Portekiz vb.) en az 8 slot birakmak icin cap uygula
-        radar_dom_cap = max(0, max_total - len(selected) - (8 if max_total >= 44 else 0))
+        # Diger 1. liglere (Isvicre, Belcika, Hollanda, Iskocya, Avusturya vb.) her kotada pay birak
+        rem_slots = max(0, max_total - len(selected))
+        reserve_tier1 = max(6, int(rem_slots * 0.35)) if rem_slots >= 14 else 0
+        radar_dom_cap = max(0, rem_slots - reserve_tier1)
         radar_dom_added = 0
         max_len_r = max((len(v) for v in by_lg_r.values()), default=0)
         for r_idx in range(max_len_r):
@@ -1341,7 +1345,12 @@ def select_diverse_candidates(upcoming, today_iso, max_total=DEFAULT_MAX_CANDIDA
             if radar_dom_added >= radar_dom_cap or len(selected) >= max_total:
                 break
 
-    # Kademe 1: Diger Turkiye & Avrupa 1. Ligleri (13:00 - 23:15 TR)
+    # Kademe 1a: Diger Avrupa 1. Ligleri (Isvicre, Belcika, Hollanda, Iskocya, Avusturya, Portekiz vb.)
+    non_radar_tier1 = {lid: w for lid, w in TR_EU_TIER1_LEAGUES.items() if lid not in RADAR_FEATURED_LEAGUES}
+    if len(selected) < max_total:
+        selected.extend(_pick_from_pool(convenient, non_radar_tier1, max_total - len(selected), used_ids))
+
+    # Kademe 1b: Hala yer varsa Radar 1. liglerinin kalan maclarini tamamla
     if len(selected) < max_total:
         selected.extend(_pick_from_pool(convenient, TR_EU_TIER1_LEAGUES, max_total - len(selected), used_ids))
 
@@ -2246,16 +2255,9 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
     if real_odd is not None:
         odd = real_odd
         src = "piyasa"
-    elif is_promoted:
-        # Canli Iddaa/Nesine ana oranlarina (MS + Alt/Ust) cipalayarak piyasa onayini kontrol et
-        anc_odd, anc_prob = _derive_anchored_promoted_odd(pk, market_odds_dict, match_info)
-        if anc_odd is None or anc_prob is None:
-            return None
-        odd = anc_odd
-        anchored_mkt_prob = anc_prob
-        src = "model"  # Alt market dogrudan ana bultende olmadigi icin piyasa cipali turev
     else:
-        # v8.4 KATI KURAL: Piyasa onaysiz ('Model') tek bir secim bile yapma!
+        # v8.13 KATI KURAL: Resmi kuponlarda canli piyasa orani olmayan (sentetik 'Model' turetme dahil)
+        # HICBIR market (Dep 1.5 Ust @1.14 gibi legalde bulunmayan oranlar) kabul edilmez!
         return None
 
     min_o = BTTS_MIN_ODDS if is_btts else SAFE_MIN_ODDS
@@ -2401,13 +2403,7 @@ def _diagnose_market_stage_for_angle(ang, lid, market_odds_dict, poiss_probs_map
         return f"1X: Ev sahibi piyasada zayıf görülüyor (MS1 @{o_ms1:.2f})"
 
     real_odd = market_odds_dict.get(pk)
-    if real_odd is None and is_promoted:
-        anc_odd, anc_prob = _derive_anchored_promoted_odd(pk, market_odds_dict, {"poiss_probs": poiss_probs_map})
-        if anc_odd is None:
-            return f"{lbl}: Ağır favori piyasa çıpası onaylanmadı (MS1 @{o_ms1 or '-'})"
-        odd = anc_odd
-        mkt_p = anc_prob
-    elif real_odd is None:
+    if real_odd is None:
         if pk == "over15":
             return "1.5 Üst: Yasal ön bültende açılmadı (düşük oran)"
         if pk in ("dc1x", "dcx2"):
@@ -2803,15 +2799,9 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
             cons = (r_mkt_w * mkt_p) + ((1.0 - r_mkt_w) * m_prob)
             gap_pen = abs(m_prob - mkt_p) * 35.0
             live_b = 5.0
-        elif is_prom and market_odds_dict:
-            anc_odd, anc_prob = _derive_anchored_promoted_odd(pk, market_odds_dict, mini_info)
-            if anc_odd is None or anc_prob is None:
-                continue
-            odd = anc_odd
-            src = "model"
-            cons = (r_mkt_w * anc_prob) + ((1.0 - r_mkt_w) * m_prob)
-            gap_pen = abs(m_prob - anc_prob) * 35.0
-            live_b = 3.0
+        elif is_prom:
+            # Yasal bultende dogrudan orani olmayan Ev/Dep 1.5 Ust icin sentetik Model orani uretme
+            continue
         else:
             odd = estimate_fair_odd(m_prob)
             src = "model"
@@ -3450,7 +3440,7 @@ def run_pipeline():
         print(f"[ATLANDI] {today_iso} gunu icin sabah bulteni zaten guncel. API kotasi korundu.")
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.12 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.13 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -3743,7 +3733,7 @@ def run_pipeline():
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam + KG4 Motor v8.12 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam + KG4 Motor v8.13 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
@@ -3771,6 +3761,25 @@ def run_pipeline():
         "uefa_radar": uefa_radar,
         "picks": all_picks,
     }
+
+    # Dar kotada (or. ayni gun 2. kez manuel calistirildiginda) sabahin tam bultenini ezme korumasi:
+    if os.path.exists(out_path) and scanned_actual < 32:
+        try:
+            with open(out_path, "r", encoding="utf-8") as f_prev:
+                prev_doc = json.load(f_prev)
+            if (
+                prev_doc.get("date") == today_iso
+                and int(prev_doc.get("scanned_matches") or 0) >= scanned_actual + 10
+                and len(prev_doc.get("picks") or []) > len(all_picks)
+            ):
+                print(
+                    f"[KOTA KORUMA] Gunluk API hakki daraldigi icin sadece {scanned_actual} mac taranabildi "
+                    f"(mevcut bulten: {prev_doc.get('scanned_matches')} mac / {len(prev_doc.get('picks') or [])} secim). "
+                    "Sabahki tam bulten korundu; yarin 10:00'da tam kotayla guncellenecek."
+                )
+                return
+        except Exception:
+            pass
 
     os.makedirs("data", exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
