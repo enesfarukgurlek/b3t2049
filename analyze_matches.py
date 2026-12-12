@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.13 - Resmi Kuponlarda %100 Canli Piyasa Orani Kilidi + Iddaa sov='0' Duzeltmesi + Dar Kota Dengeli Tarama)
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.14 - Radar Form/Olasilik Kilidi (Kotu Formlu 1X/X2 Yasagi) + 3.5 Alt/1.5 Ust 2.5 Piyasa Cipasi)
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -2767,6 +2767,23 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
     o_msx = market_odds_dict.get("msx") if market_odds_dict else None
     o_ms2 = market_odds_dict.get("ms2") if market_odds_dict else None
     has_full_1x2 = (o_ms1 is not None and o_msx is not None and o_ms2 is not None)
+    h_rec_losses = home_form_arr.count("M")
+    a_rec_losses = away_form_arr.count("M")
+
+    # Canli 2.5 Alt/Ust piyasasi varsa, bultende direkt acilmayan 3.5 Alt / 1.5 Ust icin piyasa gol temposunu (lam_mkt) cikar
+    lam_mkt_radar = None
+    if market_odds_dict:
+        if market_odds_dict.get("over25") and market_odds_dict.get("under25"):
+            inv_o = 1.0 / market_odds_dict["over25"]
+            inv_u = 1.0 / market_odds_dict["under25"]
+            p_o25_m = max(0.08, min(0.92, inv_o / (inv_o + inv_u)))
+            lam_mkt_radar = _solve_lambda_from_prob(p_o25_m, is_over=True, k_line=3)
+        elif market_odds_dict.get("over25"):
+            p_o25_m = max(0.10, min(0.90, IDDAA_PAYOUT_FOR_IMPLIED / market_odds_dict["over25"]))
+            lam_mkt_radar = _solve_lambda_from_prob(p_o25_m, is_over=True, k_line=3)
+        elif market_odds_dict.get("under25"):
+            p_u25_m = max(0.10, min(0.90, IDDAA_PAYOUT_FOR_IMPLIED / market_odds_dict["under25"]))
+            lam_mkt_radar = _solve_lambda_from_prob(p_u25_m, is_over=False, k_line=2)
 
     best_lean = None
     for pk, label, m_prob in candidate_defs:
@@ -2777,10 +2794,34 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
         if pk in ("ms1", "ms2") and market_odds_dict and not has_full_1x2:
             continue
 
+        # v8.14 RADAR FORM & MODEL KILIDI (Erzurumspor %7 form / M-M-M-M-B / %50 1X gibi tuzaklari engeller!)
+        if pk == "dc1x":
+            if m_prob < 0.58 or poiss["ms2"] >= 0.42 or h_form_pct < 35 or h_rec_losses >= 3:
+                continue
+        elif pk == "dcx2":
+            if m_prob < 0.60 or poiss["ms1"] >= 0.42 or a_form_pct < 40 or a_rec_losses >= 3:
+                continue
+        elif pk == "ms1":
+            if m_prob < 0.48 or h_form_pct < 45 or h_rec_losses >= 3:
+                continue
+        elif pk == "ms2":
+            if m_prob < 0.50 or a_form_pct < 50 or a_rec_losses >= 3:
+                continue
+        elif pk == "under35" and m_prob < 0.64:
+            continue
+        elif pk == "under25" and m_prob < 0.54:
+            continue
+        elif pk == "over15" and m_prob < 0.65:
+            continue
+        elif pk == "btts_yes" and m_prob < 0.52:
+            continue
+
         # Piyasa cok acik sekilde karsiysa sacma deplasman/ev secimini ele
         if pk in ("dcx2", "ms2") and o_ms1 is not None and o_ms2 is not None and o_ms2 > o_ms1 + 0.15:
             continue
         if pk == "ms1" and o_ms1 is not None and o_ms2 is not None and o_ms1 > o_ms2 + 0.15:
+            continue
+        if pk == "dc1x" and o_ms1 is not None and o_ms1 > HOME_DC_MAX_MS1_ODD:
             continue
 
         # OLU CIFTE SANS YASAGI: Favori takim zaten @1.48 veya altindaysa 1X/X2 (~1.02-1.10) yerine direkt MS 1/2 veya gol sec!
@@ -2796,18 +2837,29 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
             odd = real_odd
             src = "piyasa"
             mkt_p = min(0.95, IDDAA_PAYOUT_FOR_IMPLIED / odd)
+            # Piyasa ile model arasinda asiri celiski varsa (or. piyasa %68 verirken model %50 diyorsa) ele!
+            if abs(mkt_p - m_prob) > 0.18:
+                continue
             cons = (r_mkt_w * mkt_p) + ((1.0 - r_mkt_w) * m_prob)
             gap_pen = abs(m_prob - mkt_p) * 35.0
-            live_b = 5.0
+            live_b = 3.5
         elif is_prom:
             # Yasal bultende dogrudan orani olmayan Ev/Dep 1.5 Ust icin sentetik Model orani uretme
             continue
+        elif pk in ("under35", "over15") and lam_mkt_radar is not None:
+            # Canli 2.5 Alt/Ust piyasasi uzerinden 3.5 Alt / 1.5 Ust gol temposunu dogrula (haksiz -12 cezayi kaldir!)
+            mkt_p_anc = _poisson_cdf_total(lam_mkt_radar, 3) if pk == "under35" else (1.0 - _poisson_cdf_total(lam_mkt_radar, 1))
+            cons = (r_mkt_w * mkt_p_anc) + ((1.0 - r_mkt_w) * m_prob)
+            odd = estimate_fair_odd(cons)
+            src = "model"
+            gap_pen = abs(m_prob - mkt_p_anc) * 30.0
+            live_b = 0.5
         else:
             odd = estimate_fair_odd(m_prob)
             src = "model"
-            cons = m_prob * 0.93
-            gap_pen = 6.0
-            live_b = -6.0
+            cons = m_prob * 0.96
+            gap_pen = 3.0
+            live_b = -2.0
 
         # Cifte Sans icin kesin taban (<1.14 asla onerme — legalde orani bile acilmiyor!)
         if pk in ("dc1x", "dcx2") and odd < SAFE_MIN_ODDS:
@@ -2820,7 +2872,7 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
         if odd < 1.13:
             odd_b = -14.0
         elif 1.18 <= odd <= 1.72:
-            odd_b = 5.5
+            odd_b = 5.0
         elif odd <= 2.15:
             odd_b = 1.5
         else:
@@ -2833,8 +2885,8 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
         elif pk == "ms2" and src == "piyasa" and 1.15 <= odd <= 1.65 and m_prob >= 0.56:
             win_fav_b = 5.5
 
-        btts_b = 7.5 if (pk == "btts_yes" and src == "piyasa" and cons >= 0.54 and odd <= 1.75) else 0.0
-        u35_b = 2.0 if (pk == "under35" and src == "piyasa" and cons >= 0.68 and 1.15 <= odd <= 1.48) else 0.0
+        btts_b = 6.5 if (pk == "btts_yes" and src == "piyasa" and cons >= 0.54 and odd <= 1.75) else 0.0
+        u35_b = 3.5 if (pk == "under35" and cons >= 0.68 and 1.15 <= odd <= 1.48) else 0.0
         sc_val = (cons * 100.0) + live_b + odd_b + win_fav_b + btts_b + u35_b - gap_pen
 
         if best_lean is None or sc_val > best_lean["score"]:
@@ -3440,7 +3492,7 @@ def run_pipeline():
         print(f"[ATLANDI] {today_iso} gunu icin sabah bulteni zaten guncel. API kotasi korundu.")
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.13 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.14 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -3733,7 +3785,7 @@ def run_pipeline():
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam + KG4 Motor v8.13 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam + KG4 Motor v8.14 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
