@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.11 - 4'lu KG Var Ozel Kuponu + Saf Kalite Siralamasi + 2. Lig 1X %68 Direnc + Rezerv Takim Korumasi)
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.12 - Cifte Sans Uclu Kilit (MS Kapali/Sahte Oran Engeli) + Once KG4 Secimi (Ayni Bahis Cakisma Yasagi))
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -497,23 +497,28 @@ def _sanitize_market_odds(odds):
     2) 1.5 Ust / 2.5 Alt-Ust / 3.5 Alt arasindaki matematiksel Poisson tutarliligini dogrular;
        yanlis marketten (or. IY 1.5 veya Takim 1.5) sizan sahte oranlari (or. 1.07 yerine 1.35) eler!
     """
-    # 1) Cifte Sans olu oran korumasi (yasal bultende acilmayan <1.12 cifte sansi asla uretme/tutma)
-    if "dc1x" in odds and odds["dc1x"] < 1.12:
+    # 1) Cifte Sans Uclu Kilit (Kilit 2): Ana Mac Sonucu (MS1/MSX/MS2) acik degilse 1X/X2 tamamen KAPALI!
+    has_full_1x2 = ("ms1" in odds and "msx" in odds and "ms2" in odds)
+    if not has_full_1x2:
         odds.pop("dc1x", None)
-    if "dcx2" in odds and odds["dcx2"] < 1.12:
         odds.pop("dcx2", None)
+    else:
+        # Cifte Sans olu oran korumasi (yasal bultende acilmayan <1.12 cifte sansi asla uretme/tutma)
+        if "dc1x" in odds and odds["dc1x"] < 1.12:
+            odds.pop("dc1x", None)
+        if "dcx2" in odds and odds["dcx2"] < 1.12:
+            odds.pop("dcx2", None)
 
-    if "ms1" in odds and "msx" in odds:
         derived_1x = round((1.0 / ((1.0 / odds["ms1"]) + (1.0 / odds["msx"]))), 2)
-        if "dc1x" not in odds or odds["dc1x"] >= odds["ms1"]:
+        if "dc1x" not in odds or odds["dc1x"] >= odds["ms1"] or odds["dc1x"] > derived_1x + 0.12:
             cand_1x = min(round(odds["ms1"] - 0.04, 2), derived_1x)
             if cand_1x >= 1.12:
                 odds["dc1x"] = cand_1x
             else:
                 odds.pop("dc1x", None)
-    if "ms2" in odds and "msx" in odds:
+
         derived_x2 = round((1.0 / ((1.0 / odds["ms2"]) + (1.0 / odds["msx"]))), 2)
-        if "dcx2" not in odds or odds["dcx2"] >= odds["ms2"]:
+        if "dcx2" not in odds or odds["dcx2"] >= odds["ms2"] or odds["dcx2"] > derived_x2 + 0.12:
             cand_x2 = min(round(odds["ms2"] - 0.04, 2), derived_x2)
             if cand_x2 >= 1.12:
                 odds["dcx2"] = cand_x2
@@ -605,15 +610,22 @@ def _parse_iddaa_events(events):
                 by_no[str(ono)] = ov
                 ordered_odds.append((oname, ov))
 
-            if mt == 1 and len(ordered_odds) == 3 and "ms1" not in odds:
+            if mt == 1 and not sov and len(ordered_odds) == 3 and "ms1" not in odds and not any(kw in mname for kw in _NON_FT_OU_KEYWORDS):
                 o1 = by_name.get("1") or by_no.get("1") or ordered_odds[0][1]
                 ox = by_name.get("0") or by_name.get("x") or by_no.get("2") or ordered_odds[1][1]
                 o2 = by_name.get("2") or by_no.get("3") or ordered_odds[2][1]
                 if o1 and ox and o2:
                     odds["ms1"], odds["msx"], odds["ms2"] = round(o1, 2), round(ox, 2), round(o2, 2)
-            elif (mt == 2 or ("1-0" in by_name and "0-2" in by_name)) and len(ordered_odds) == 3 and "dc1x" not in odds:
-                o1x = by_name.get("1-0") or by_name.get("1x") or by_no.get("1") or ordered_odds[0][1]
-                ox2 = by_name.get("0-2") or by_name.get("x2") or by_no.get("3") or ordered_odds[2][1]
+            elif (
+                not sov
+                and len(ordered_odds) == 3
+                and "dc1x" not in odds
+                and not any(kw in mname for kw in _NON_FT_OU_KEYWORDS)
+                and (("1-0" in by_name and "0-2" in by_name) or ("1x" in by_name and "x2" in by_name))
+            ):
+                # Kilit 1: Tek basina mt==2 koduna guvenme; yalnizca gercek 1-0/0-2 (veya 1x/x2) etiketlerini kabul et!
+                o1x = by_name.get("1-0") or by_name.get("1x")
+                ox2 = by_name.get("0-2") or by_name.get("x2")
                 if o1x and o1x >= 1.12:
                     odds["dc1x"] = round(o1x, 2)
                 if ox2 and ox2 >= 1.12:
@@ -2214,17 +2226,18 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
     if pk in ("dcx2", "ms2", "away_over15", "ms2_over15") and match_info.get("league_id") in NO_AWAY_PICK_LEAGUES:
         return None
 
-    # DEPLASMAN PIYASA FAVORISI KILIDI (OFK Belgrad 2.45-2.45 ve Vanspor 4.20 gibi tuzaklari saniyesinde eler!)
+    # DEPLASMAN PIYASA FAVORISI & CIFTE SANS ANA 1-X-2 KILIDI (Kilit 2)
     o_ms1 = market_odds_dict.get("ms1")
+    o_msx = market_odds_dict.get("msx")
     o_ms2 = market_odds_dict.get("ms2")
     if pk == "dcx2":
-        if o_ms1 is None or o_ms2 is None or o_ms2 >= o_ms1 or o_ms2 > AWAY_DC_MAX_MS2_ODD:
+        if o_ms1 is None or o_msx is None or o_ms2 is None or o_ms2 >= o_ms1 or o_ms2 > AWAY_DC_MAX_MS2_ODD:
             return None
     elif pk == "ms2":
         if o_ms1 is None or o_ms2 is None or o_ms2 >= o_ms1:
             return None
     elif pk == "dc1x":
-        if o_ms1 is not None and o_ms1 > HOME_DC_MAX_MS1_ODD:
+        if o_ms1 is None or o_msx is None or o_ms2 is None or o_ms1 > HOME_DC_MAX_MS1_ODD:
             return None
 
     real_odd = market_odds_dict.get(pk)
@@ -2255,6 +2268,9 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
         return None
 
     model_prob = angle["prob"]
+    # Kilit 3: Model 1X/X2 ihtimali %90+ iken piyasa @1.20+ veriyorsa sahte/sizan market sayip reddet!
+    if pk in ("dc1x", "dcx2") and model_prob >= 0.90 and odd >= 1.20:
+        return None
     is_uefa = match_info.get("league_id") in UEFA_COMPETITIONS
     mkt_weight = UEFA_MARKET_WEIGHT if is_uefa else 0.55
     mdl_weight = 1.0 - mkt_weight
@@ -2371,12 +2387,17 @@ def _diagnose_market_stage_for_angle(ang, lid, market_odds_dict, poiss_probs_map
         return f"{lbl}: Konferans Ligi / alt lig deplasman yasağı"
 
     o_ms1 = market_odds_dict.get("ms1")
+    o_msx = market_odds_dict.get("msx")
     o_ms2 = market_odds_dict.get("ms2")
-    if pk == "dcx2" and (o_ms1 is None or o_ms2 is None or o_ms2 >= o_ms1 or o_ms2 > AWAY_DC_MAX_MS2_ODD):
-        return f"X2: Deplasman net piyasa favorisi değil (MS2 @{o_ms2 or '-'})"
-    if pk == "ms2" and (o_ms1 is None or o_ms2 is None or o_ms2 >= o_ms1):
+    if pk in ("dc1x", "dcx2") and (o_ms1 is None or o_msx is None or o_ms2 is None):
+        return f"{lbl}: Ana Maç Sonucu (1-X-2) bültende açık değil"
+    if pk == "dcx2" and (o_ms2 >= o_ms1 or o_ms2 > AWAY_DC_MAX_MS2_ODD):
+        return f"X2: Deplasman net piyasa favorisi değil (MS2 @{o_ms2:.2f})"
+    if pk in ("ms1", "ms2") and (o_ms1 is None or o_ms2 is None):
+        return f"{lbl}: Ana Maç Sonucu (1-X-2) bültende açık değil"
+    if pk == "ms2" and o_ms2 >= o_ms1:
         return "MS 2: Deplasman piyasada favori değil"
-    if pk == "dc1x" and o_ms1 is not None and o_ms1 > HOME_DC_MAX_MS1_ODD:
+    if pk == "dc1x" and o_ms1 > HOME_DC_MAX_MS1_ODD:
         return f"1X: Ev sahibi piyasada zayıf görülüyor (MS1 @{o_ms1:.2f})"
 
     real_odd = market_odds_dict.get(pk)
@@ -2395,6 +2416,9 @@ def _diagnose_market_stage_for_angle(ang, lid, market_odds_dict, poiss_probs_map
     else:
         odd = real_odd
         mkt_p = min(0.95, IDDAA_PAYOUT_FOR_IMPLIED / odd)
+
+    if pk in ("dc1x", "dcx2") and ang["prob"] >= 0.90 and odd >= 1.20:
+        return f"{lbl}: Piyasa oranı (@{odd:.2f}) modelle uyumsuz (sahte market koruması)"
 
     min_o = BTTS_MIN_ODDS if is_btts else SAFE_MIN_ODDS
     max_o = BTTS_MAX_ODDS if is_btts else SAFE_MAX_ODDS
@@ -2456,6 +2480,7 @@ def diagnose_radar_pick_rejection(best_lean, ctx, market_odds_dict, existing_rea
         "İlk 6 kupon sıralamasının",
         "Canlı İddaa/piyasa oranı eşleşmedi",
         "Rezerv/B takım",
+        "KG Var Özel (4'lü) kuponuna ayrıldı",
     )
     if existing_reason and any(m in existing_reason for m in preserve_markers):
         return existing_reason
@@ -2743,10 +2768,19 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
 
     mini_info = {"poiss_probs": dict(poiss)}
     o_ms1 = market_odds_dict.get("ms1") if market_odds_dict else None
+    o_msx = market_odds_dict.get("msx") if market_odds_dict else None
     o_ms2 = market_odds_dict.get("ms2") if market_odds_dict else None
+    has_full_1x2 = (o_ms1 is not None and o_msx is not None and o_ms2 is not None)
 
     best_lean = None
     for pk, label, m_prob in candidate_defs:
+        # Kilit 2 (Radar): Ana Mac Sonucu (1-X-2) bultende acik degilse 1X/X2 tamamen KAPALI!
+        # Mac bultende eslesti ama 1-X-2 kapaliysa (agir favori yuzunden) MS 1/MS 2 de onerme, gol/KG acisina gec!
+        if pk in ("dc1x", "dcx2") and not has_full_1x2:
+            continue
+        if pk in ("ms1", "ms2") and market_odds_dict and not has_full_1x2:
+            continue
+
         # Piyasa cok acik sekilde karsiysa sacma deplasman/ev secimini ele
         if pk in ("dcx2", "ms2") and o_ms1 is not None and o_ms2 is not None and o_ms2 > o_ms1 + 0.15:
             continue
@@ -2787,6 +2821,9 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
 
         # Cifte Sans icin kesin taban (<1.14 asla onerme — legalde orani bile acilmiyor!)
         if pk in ("dc1x", "dcx2") and odd < SAFE_MIN_ODDS:
+            continue
+        # Kilit 3 (Radar): Model %90+ iken piyasa @1.20+ veriyorsa yanlis market sizintisi sayip reddet!
+        if pk in ("dc1x", "dcx2") and m_prob >= 0.90 and odd >= 1.20:
             continue
 
         # Cok olu (<1.13) veya ucuk (>2.25) oranlara ceza ver
@@ -3413,7 +3450,7 @@ def run_pipeline():
         print(f"[ATLANDI] {today_iso} gunu icin sabah bulteni zaten guncel. API kotasi korundu.")
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.11 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.12 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -3483,8 +3520,8 @@ def run_pipeline():
 
     # 6. Canli Iddaa/Nesine piyasa onayiyla (anti-tuzak filtresiyle) puanla
     safe_pre.sort(key=lambda x: x[0], reverse=True)
-    safe_pool = []
-    btts_pool = []          # Alternatif 4'lu KG Var ozel havuzu (rezerv takimlar burada serbest!)
+    btts_pool = []               # Alternatif 4'lu KG Var ozel havuzu (rezerv takimlar burada serbest!)
+    scored_safe_angles = {}      # fid -> [(sc, info, m_odds), ...] tum onayli resmi acilar
     live_matched_count = 0
     fallback_odds_used = 0
     rejected_trap_count = 0
@@ -3513,35 +3550,80 @@ def run_pipeline():
                     b_pick["coupon_type"] = "btts"
                     btts_pool.append(b_pick)
 
-        # 6b) Resmi SAĞLAM 1 & SAĞLAM 2 havuzu: Rezerv/B takimlari (Jong, II, B, U21) resmi kuponlara alinmaz!
+        # 6b) Resmi SAĞLAM 1 & SAĞLAM 2 aday acilari: Rezerv/B takimlari resmi kuponlara alinmaz!
         if info.get("is_reserve_match"):
             rejected_trap_count += 1
             if info.get("league_id") in RADAR_FEATURED_LEAGUES:
                 reject_reason_map[fid] = "Rezerv/B takım maçı (yalnızca KG 4'lü havuzunda)"
             continue
 
-        best_safe = None
+        valid_angles = []
         for ang in info["safe_angles"]:
             sc = score_safe_angle_with_market(ang, m_odds, info, is_live_iddaa=is_live)
-            if sc and (best_safe is None or sc["final_score"] > best_safe["final_score"]):
-                best_safe = sc
-        if best_safe:
-            safe_pool.append(build_final_pick(info, best_safe, m_odds))
+            if sc:
+                valid_angles.append(sc)
+        if valid_angles:
+            valid_angles.sort(key=lambda x: x["final_score"], reverse=True)
+            scored_safe_angles[fid] = (valid_angles, info, m_odds)
         else:
             rejected_trap_count += 1
             if info.get("league_id") in RADAR_FEATURED_LEAGUES:
                 reject_reason_map[fid] = diagnose_strict_rejection(info, m_odds, is_live)
 
-    print(f"[PIYASA ONAY OZET] {len(evaluated)} aday | {live_matched_count} canli Iddaa eslesmesi | {len(safe_pool)} onayli saglam | {len(btts_pool)} KG Var ozel | {rejected_trap_count} tuzak/uyumsuz/rezerv elendi")
-
-    # 7. SECIM ONCESI AKTIF SAKATLIK FILTRESI (En iyi ~10 finalist icin; KG havuzu ayni yaniti 0 ek krediyle kullanir)
-    safe_pool.sort(key=lambda x: x["score_rank"], reverse=True)
-    filtered_pool = []
+    # 7a. SECENEK B: ONCE 4'LU KG VAR KUPONUNU SEC (en iyi 4-6 KG adayina on sakatlik kontrolu)
     inj_resp_cache = {}
     inj_checked_count = 0
+    btts_inj_cap = min(5, max_inj_precheck)
+
+    btts_pool.sort(key=lambda x: x["score_rank"], reverse=True)
+    filtered_btts_pool = []
+    for item in btts_pool:
+        fid = item["fixture_id"]
+        if fid in inj_resp_cache:
+            keep_b = apply_preselection_injury_filter(item, inj_resp_cache[fid])
+            if not keep_b:
+                continue
+        elif inj_checked_count < btts_inj_cap and (API_QUOTA["remaining"] is None or API_QUOTA["remaining"] > 5):
+            inj = api_get("/injuries", {"fixture": fid}, api_key)
+            inj_resp_cache[fid] = inj
+            inj_checked_count += 1
+            keep_b = apply_preselection_injury_filter(item, inj)
+            if not keep_b:
+                continue
+        filtered_btts_pool.append(item)
+
+    btts_picks = select_btts_coupon(filtered_btts_pool, max_size=BTTS_COUPON_SIZE)
+    btts_selected_fids = {p["fixture_id"] for p in btts_picks}
+
+    # 7b. SAĞLAM 1 & SAĞLAM 2 HAVUZU:
+    # KG (4) kuponuna giren maclarin AYNI 'btts_yes' secimi saglamlardan dusulur (sifir ayni-bahis cakismasi!).
+    # Ancak o macin baska guclu bir acisi varsa (or. 1X Cifte Sans / 3.5 Alt) FARKLI bahis tipiyle girebilir!
+    safe_pool = []
+    for fid, (valid_angles, info, m_odds) in scored_safe_angles.items():
+        if fid in btts_selected_fids:
+            rem_angles = [sc for sc in valid_angles if sc["pick_key"] != "btts_yes"]
+        else:
+            rem_angles = valid_angles
+        if rem_angles:
+            safe_pool.append(build_final_pick(info, rem_angles[0], m_odds))
+        else:
+            if info.get("league_id") in RADAR_FEATURED_LEAGUES:
+                reject_reason_map[fid] = "KG Var Özel (4'lü) kuponuna ayrıldı"
+
+    print(f"[PIYASA ONAY OZET] {len(evaluated)} aday | {live_matched_count} canli Iddaa eslesmesi | {len(btts_picks)} KG4 secildi | {len(safe_pool)} saglam aday | {rejected_trap_count} tuzak/uyumsuz/rezerv elendi")
+
+    # 7c. SAĞLAM 1 & SAĞLAM 2 finalistleri icin sakatlik kontrolu (onbellekte varsa 0 ek kredi!)
+    safe_pool.sort(key=lambda x: x["score_rank"], reverse=True)
+    filtered_pool = []
     for item in safe_pool:
         fid = item["fixture_id"]
-        if inj_checked_count < max_inj_precheck and (API_QUOTA["remaining"] is None or API_QUOTA["remaining"] > 3):
+        if fid in inj_resp_cache:
+            keep = apply_preselection_injury_filter(item, inj_resp_cache[fid])
+            if not keep:
+                if item.get("league_id") in RADAR_FEATURED_LEAGUES:
+                    reject_reason_map[fid] = "Sakatlık/eksik kadro filtresinden elendi"
+                continue
+        elif inj_checked_count < max_inj_precheck and (API_QUOTA["remaining"] is None or API_QUOTA["remaining"] > 3):
             inj = api_get("/injuries", {"fixture": fid}, api_key)
             inj_resp_cache[fid] = inj
             inj_checked_count += 1
@@ -3552,28 +3634,9 @@ def run_pipeline():
                 continue
         filtered_pool.append(item)
 
-    # 7b) KG Var 4'lu havuzu icin sakatlik kontrolu (once onbellek -> 0 kredi, kalan butce varsa ilk adaylara bak)
-    btts_pool.sort(key=lambda x: x["score_rank"], reverse=True)
-    filtered_btts_pool = []
-    for item in btts_pool:
-        fid = item["fixture_id"]
-        if fid in inj_resp_cache:
-            keep_b = apply_preselection_injury_filter(item, inj_resp_cache[fid])
-            if not keep_b:
-                continue
-        elif inj_checked_count < max_inj_precheck and (API_QUOTA["remaining"] is None or API_QUOTA["remaining"] > 5):
-            inj = api_get("/injuries", {"fixture": fid}, api_key)
-            inj_resp_cache[fid] = inj
-            inj_checked_count += 1
-            keep_b = apply_preselection_injury_filter(item, inj)
-            if not keep_b:
-                continue
-        filtered_btts_pool.append(item)
-
-    # 8. Saf kalite sirasiyla 2x3 Saglam Kupon + Alternatif 4'lu KG Var Kuponu sec
+    # 8. Saf kalite sirasiyla 2x3 Saglam Kupon sec (KG4 maclariyla ayni KG Var secimi cakismaz!)
     safe1_picks, safe2_picks = select_two_safe_coupons(filtered_pool)
     all_picks = safe1_picks + safe2_picks
-    btts_picks = select_btts_coupon(filtered_btts_pool, max_size=BTTS_COUPON_SIZE)
 
     s1_window = _format_time_window(safe1_picks)
     s2_window = _format_time_window(safe2_picks)
@@ -3680,7 +3743,7 @@ def run_pipeline():
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam + KG4 Motor v8.11 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam + KG4 Motor v8.12 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
