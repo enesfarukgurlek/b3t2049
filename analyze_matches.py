@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.15 - 1.20 Saglam Taban + MS&2.5 Ust / 2.5 Ust + Formda Rakip Cifte Sans Freni + KG4 Rahatlatma + Radar Canli Piyasa & >1.14 Kilidi)
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.16 - Kontrollu Favori Kombosu (MS 1/2 & 3.5 Alt + MS 1/2 & 4.5 Alt) + v8.15 Tam Koruma Seti)
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -542,6 +542,22 @@ def _sanitize_market_odds(odds):
     if "ms2_over25" in odds:
         if ("ms2" in odds and odds["ms2_over25"] <= odds["ms2"]) or ("over25" in odds and odds["ms2_over25"] <= odds["over25"]):
             odds.pop("ms2_over25", None)
+    if "ms1_under35" in odds:
+        if ("ms1" in odds and odds["ms1_under35"] <= odds["ms1"]) or ("under35" in odds and odds["ms1_under35"] <= odds["under35"]):
+            odds.pop("ms1_under35", None)
+    if "ms2_under35" in odds:
+        if ("ms2" in odds and odds["ms2_under35"] <= odds["ms2"]) or ("under35" in odds and odds["ms2_under35"] <= odds["under35"]):
+            odds.pop("ms2_under35", None)
+    if "ms1_under45" in odds:
+        if "ms1" in odds and odds["ms1_under45"] <= odds["ms1"]:
+            odds.pop("ms1_under45", None)
+    if "ms2_under45" in odds:
+        if "ms2" in odds and odds["ms2_under45"] <= odds["ms2"]:
+            odds.pop("ms2_under45", None)
+    if "ms1_under35" in odds and "ms1_under45" in odds and odds["ms1_under35"] < odds["ms1_under45"]:
+        odds.pop("ms1_under35", None)
+    if "ms2_under35" in odds and "ms2_under45" in odds and odds["ms2_under35"] < odds["ms2_under45"]:
+        odds.pop("ms2_under35", None)
 
     # 3) Poisson capraz-market tutarlilik dogrulamasi (sahte 1.5 Ust / 3.5 Alt oranlarini yakalar!)
     lam_mkt = None
@@ -684,17 +700,44 @@ def _parse_iddaa_events(events):
                         if o_alt and o_ust and 1.25 <= o_alt <= 3.10 and 1.25 <= o_ust <= 3.10:
                             odds["under25"] = round(o_alt, 2)
                             odds["over25"] = round(o_ust, 2)
-            # 5) Mac Sonucu & 1.5/2.5 Ust kombine marketleri (bultende dogrudan aciksa al)
-            elif len(ordered_odds) >= 4 and sov in ("1.5", "1.50", "2.5", "2.50") and not any(kw in mname for kw in _NON_FT_OU_KEYWORDS):
-                is_25 = sov in ("2.5", "2.50")
-                k1_target = "ms1_over25" if is_25 else "ms1_over15"
-                k2_target = "ms2_over25" if is_25 else "ms2_over15"
-                for k_name, ov in by_name.items():
-                    kn = k_name.replace(" ", "")
-                    if kn in ("1veüst", "1veust", "1&üst", "1&ust", "1/üst", "1/ust", "ms1veüst", "ms1veust") and k1_target not in odds:
-                        odds[k1_target] = round(ov, 2)
-                    elif kn in ("2veüst", "2veust", "2&üst", "2&ust", "2/üst", "2/ust", "ms2veüst", "ms2veust") and k2_target not in odds:
-                        odds[k2_target] = round(ov, 2)
+            # 5) Mac Sonucu & Alt/Ust kombine marketleri (1.5/2.5 Ust + 3.5/4.5 Alt — yalnizca bultende dogrudan aciksa al)
+            elif len(ordered_odds) >= 4 and not any(kw in mname for kw in _NON_FT_OU_KEYWORDS):
+                if sov in ("1.5", "1.50", "2.5", "2.50"):
+                    is_25 = sov in ("2.5", "2.50")
+                    k1_target = "ms1_over25" if is_25 else "ms1_over15"
+                    k2_target = "ms2_over25" if is_25 else "ms2_over15"
+                    for k_name, ov in by_name.items():
+                        kn = k_name.replace(" ", "")
+                        if kn in ("1veüst", "1veust", "1&üst", "1&ust", "1/üst", "1/ust", "ms1veüst", "ms1veust") and k1_target not in odds:
+                            odds[k1_target] = round(ov, 2)
+                        elif kn in ("2veüst", "2veust", "2&üst", "2&ust", "2/üst", "2/ust", "ms2veüst", "ms2veust") and k2_target not in odds:
+                            odds[k2_target] = round(ov, 2)
+                elif sov in ("3.5", "3.50", "4.5", "4.50"):
+                    is_45 = sov in ("4.5", "4.50")
+                    k1_target = "ms1_under45" if is_45 else "ms1_under35"
+                    k2_target = "ms2_under45" if is_45 else "ms2_under35"
+                    for k_name, ov in by_name.items():
+                        kn = k_name.replace(" ", "")
+                        if kn in ("1vealt", "1&alt", "1/alt", "ms1vealt", "1-alt") and k1_target not in odds:
+                            odds[k1_target] = round(ov, 2)
+                        elif kn in ("2vealt", "2&alt", "2/alt", "ms2vealt", "2-alt") and k2_target not in odds:
+                            odds[k2_target] = round(ov, 2)
+                elif is_no_sov:
+                    # Bazi bultenlerde gol bandi sov yerine secenek adinin icinde gelir (or. '1 ve 3.5 alt', '1 ve 4.5 alt', '1 ve 2.5 üst')
+                    for k_name, ov in by_name.items():
+                        kn = k_name.replace(",", ".").replace(" ", "")
+                        if kn in ("1ve2.5üst", "1ve2.5ust", "1&2.5üst", "1&2.5ust", "ms1ve2.5üst", "ms1ve2.5ust") and "ms1_over25" not in odds:
+                            odds["ms1_over25"] = round(ov, 2)
+                        elif kn in ("2ve2.5üst", "2ve2.5ust", "2&2.5üst", "2&2.5ust", "ms2ve2.5üst", "ms2ve2.5ust") and "ms2_over25" not in odds:
+                            odds["ms2_over25"] = round(ov, 2)
+                        elif kn in ("1ve3.5alt", "1&3.5alt", "1/3.5alt", "ms1ve3.5alt") and "ms1_under35" not in odds:
+                            odds["ms1_under35"] = round(ov, 2)
+                        elif kn in ("2ve3.5alt", "2&3.5alt", "2/3.5alt", "ms2ve3.5alt") and "ms2_under35" not in odds:
+                            odds["ms2_under35"] = round(ov, 2)
+                        elif kn in ("1ve4.5alt", "1&4.5alt", "1/4.5alt", "ms1ve4.5alt") and "ms1_under45" not in odds:
+                            odds["ms1_under45"] = round(ov, 2)
+                        elif kn in ("2ve4.5alt", "2&4.5alt", "2/4.5alt", "ms2ve4.5alt") and "ms2_under45" not in odds:
+                            odds["ms2_under45"] = round(ov, 2)
 
         _sanitize_market_odds(odds)
         if odds:
@@ -1005,6 +1048,14 @@ def evaluate_pick_outcome(pick_key, hg, ag):
         return hg > ag and tot >= 3
     if pick_key == "ms2_over25":
         return ag > hg and tot >= 3
+    if pick_key == "ms1_under35":
+        return hg > ag and tot <= 3
+    if pick_key == "ms2_under35":
+        return ag > hg and tot <= 3
+    if pick_key == "ms1_under45":
+        return hg > ag and tot <= 4
+    if pick_key == "ms2_under45":
+        return ag > hg and tot <= 4
     return None
 
 
@@ -1394,37 +1445,49 @@ def compute_poisson_markets(lam_home, lam_away, max_goals=6):
     lam_h = max(0.25, min(3.8, lam_home))
     lam_a = max(0.20, min(3.6, lam_away))
 
-    p_home = p_draw = p_away = p_over15 = p_over25 = p_under35 = p_btts = 0.0
+    p_home = p_draw = p_away = p_over15 = p_over25 = p_under35 = p_under45 = p_btts = 0.0
     p_home_o15 = p_away_o15 = p_ms1_o15 = p_ms2_o15 = p_ms1_o25 = p_ms2_o25 = 0.0
+    p_ms1_u35 = p_ms2_u35 = p_ms1_u45 = p_ms2_u45 = 0.0
     for hg in range(max_goals + 1):
         ph = poisson_pmf(lam_h, hg)
         for ag in range(max_goals + 1):
             pa = poisson_pmf(lam_a, ag)
             p = ph * pa
+            tot_g = hg + ag
             if hg > ag:
                 p_home += p
-                if hg + ag >= 2:
+                if tot_g >= 2:
                     p_ms1_o15 += p
-                if hg + ag >= 3:
+                if tot_g >= 3:
                     p_ms1_o25 += p
+                if tot_g <= 3:
+                    p_ms1_u35 += p
+                if tot_g <= 4:
+                    p_ms1_u45 += p
             elif hg == ag:
                 p_draw += p
             else:
                 p_away += p
-                if hg + ag >= 2:
+                if tot_g >= 2:
                     p_ms2_o15 += p
-                if hg + ag >= 3:
+                if tot_g >= 3:
                     p_ms2_o25 += p
+                if tot_g <= 3:
+                    p_ms2_u35 += p
+                if tot_g <= 4:
+                    p_ms2_u45 += p
             if hg >= 2:
                 p_home_o15 += p
             if ag >= 2:
                 p_away_o15 += p
-            if hg + ag >= 2:
+            if tot_g >= 2:
                 p_over15 += p
-            if hg + ag >= 3:
+            if tot_g >= 3:
                 p_over25 += p
-            if hg + ag <= 3:
+            if tot_g <= 3:
                 p_under35 += p
+            if tot_g <= 4:
+                p_under45 += p
             if hg >= 1 and ag >= 1:
                 p_btts += p
 
@@ -1439,6 +1502,10 @@ def compute_poisson_markets(lam_home, lam_away, max_goals=6):
         p_ms2_o15 /= total
         p_ms1_o25 /= total
         p_ms2_o25 /= total
+        p_ms1_u35 /= total
+        p_ms2_u35 /= total
+        p_ms1_u45 /= total
+        p_ms2_u45 /= total
 
     return {
         "ms1": p_home,
@@ -1450,6 +1517,7 @@ def compute_poisson_markets(lam_home, lam_away, max_goals=6):
         "over25": p_over25,
         "under25": max(0.0, 1.0 - p_over25),
         "under35": p_under35,
+        "under45": p_under45,
         "btts_yes": p_btts,
         "btts_no": max(0.0, 1.0 - p_btts),
         "home_over15": p_home_o15,
@@ -1458,6 +1526,10 @@ def compute_poisson_markets(lam_home, lam_away, max_goals=6):
         "ms2_over15": p_ms2_o15,
         "ms1_over25": p_ms1_o25,
         "ms2_over25": p_ms2_o25,
+        "ms1_under35": p_ms1_u35,
+        "ms2_under35": p_ms2_u35,
+        "ms1_under45": p_ms1_u45,
+        "ms2_under45": p_ms2_u45,
     }
 
 
@@ -1660,6 +1732,10 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
         poiss["ms2_over15"] = min(poiss["ms2"] * 0.94, poiss["ms2_over15"] * (poiss["ms2"] / raw_a))
         poiss["ms1_over25"] = min(poiss["ms1"] * 0.85, poiss["over25"] * 0.92, poiss["ms1_over25"] * (poiss["ms1"] / raw_h))
         poiss["ms2_over25"] = min(poiss["ms2"] * 0.85, poiss["over25"] * 0.92, poiss["ms2_over25"] * (poiss["ms2"] / raw_a))
+        poiss["ms1_under35"] = min(poiss["ms1"] * 0.92, poiss["under35"] * 0.95, poiss["ms1_under35"] * (poiss["ms1"] / raw_h))
+        poiss["ms2_under35"] = min(poiss["ms2"] * 0.92, poiss["under35"] * 0.95, poiss["ms2_under35"] * (poiss["ms2"] / raw_a))
+        poiss["ms1_under45"] = min(poiss["ms1"] * 0.97, poiss["under45"] * 0.97, poiss["ms1_under45"] * (poiss["ms1"] / raw_h))
+        poiss["ms2_under45"] = min(poiss["ms2"] * 0.97, poiss["under45"] * 0.97, poiss["ms2_under45"] * (poiss["ms2"] / raw_a))
 
     # H2H analizi (4+ gol patlama ve KG Var gecmisi dahil!)
     h2h_recent = h2h_list[:5]
@@ -1966,6 +2042,10 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
         "ms2_over15": poiss["ms2_over15"],
         "ms1_over25": poiss["ms1_over25"],
         "ms2_over25": poiss["ms2_over25"],
+        "ms1_under35": poiss["ms1_under35"],
+        "ms2_under35": poiss["ms2_under35"],
+        "ms1_under45": poiss["ms1_under45"],
+        "ms2_under45": poiss["ms2_under45"],
     }
 
     # 7a) EV 1.5 UST (En temkinli kalkan: 2-2 bitse bile tutar!)
@@ -2097,6 +2177,106 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
             "est_odds": estimate_fair_odd(poiss["ms2_over25"]),
             "ban_safe1": bool(away_cong_note),
             "pre_score": round(poiss["ms2_over25"] * 100 + 8.0 + h2h_25_b + rot_pen + safe_sweet_bonus(poiss["ms2_over25"]) + tier_bonus + vol_pen, 2),
+        })
+
+    # 7g) MS 1 & 4.5 ALT (Net Ev Favorisi + Kontrollu Skor: 1-0, 2-0, 3-0, 4-0, 2-1, 3-1 — %100 Canli Oranla!)
+    if (
+        league_id not in HIGH_TEMPO_NO_UNDER_LEAGUES
+        and poiss["ms1"] >= 0.60
+        and poiss["ms1_under45"] >= 0.54
+        and total_xg <= 3.05
+        and h_l5_tot <= 3.60
+        and a_l5_tot <= 3.60
+        and h_form_pct >= 55
+        and h_recent_losses <= 1
+        and h_win_ok
+        and not blowout_both
+    ):
+        ctrl_b = 2.5 if league_id in CONTROLLED_UNDER_LEAGUES else 0.0
+        cs_b = 2.5 if (h_cs is not None and h_cs >= 0.32) else 0.0
+        rot_pen = -6.0 if home_cong_note else 0.0
+        base_info["safe_angles"].append({
+            "pick": "MS 1 & 4.5 Alt", "pick_key": "ms1_under45",
+            "prob": poiss["ms1_under45"],
+            "est_odds": estimate_fair_odd(poiss["ms1_under45"]),
+            "ban_safe1": bool(home_cong_note),
+            "pre_score": round(poiss["ms1_under45"] * 100 + 4.0 + ctrl_b + cs_b + rot_pen + safe_sweet_bonus(poiss["ms1_under45"]) + tier_bonus + vol_pen, 2),
+        })
+
+    # 7h) MS 2 & 4.5 ALT (Net Deplasman Favorisi + Kontrollu Skor — Yalnizca 1. Liglerde & %100 Canli Oranla!)
+    if (
+        allow_away_picks
+        and league_id not in HIGH_TEMPO_NO_UNDER_LEAGUES
+        and poiss["ms2"] >= 0.60
+        and poiss["ms2_under45"] >= 0.54
+        and total_xg <= 3.05
+        and h_l5_tot <= 3.60
+        and a_l5_tot <= 3.60
+        and a_form_pct >= 60
+        and a_recent_losses <= 1
+        and a_win_ok
+        and not blowout_both
+    ):
+        ctrl_b = 2.5 if league_id in CONTROLLED_UNDER_LEAGUES else 0.0
+        cs_b = 2.5 if (a_cs is not None and a_cs >= 0.32) else 0.0
+        rot_pen = -6.0 if away_cong_note else 0.0
+        base_info["safe_angles"].append({
+            "pick": "MS 2 & 4.5 Alt", "pick_key": "ms2_under45",
+            "prob": poiss["ms2_under45"],
+            "est_odds": estimate_fair_odd(poiss["ms2_under45"]),
+            "ban_safe1": bool(away_cong_note),
+            "pre_score": round(poiss["ms2_under45"] * 100 + 4.0 + ctrl_b + cs_b + rot_pen + safe_sweet_bonus(poiss["ms2_under45"]) + tier_bonus + vol_pen, 2),
+        })
+
+    # 7i) MS 1 & 3.5 ALT (Net Ev Favorisi + Az Gollu Galibiyet: 1-0, 2-0, 3-0, 2-1 — %100 Canli Oranla!)
+    if (
+        league_id not in HIGH_TEMPO_NO_UNDER_LEAGUES
+        and poiss["ms1"] >= 0.56
+        and poiss["ms1_under35"] >= 0.48
+        and total_xg <= 2.65
+        and h_l5_tot <= 3.30
+        and a_l5_tot <= 3.30
+        and h2h_over35 <= 1
+        and h_form_pct >= 55
+        and h_recent_losses <= 1
+        and h_win_ok
+        and not blowout_both
+    ):
+        ctrl_b = 3.0 if league_id in CONTROLLED_UNDER_LEAGUES else 0.0
+        cs_b = 2.5 if (h_cs is not None and h_cs >= 0.32) else 0.0
+        rot_pen = -6.0 if home_cong_note else 0.0
+        base_info["safe_angles"].append({
+            "pick": "MS 1 & 3.5 Alt", "pick_key": "ms1_under35",
+            "prob": poiss["ms1_under35"],
+            "est_odds": estimate_fair_odd(poiss["ms1_under35"]),
+            "ban_safe1": bool(home_cong_note),
+            "pre_score": round(poiss["ms1_under35"] * 100 + 8.0 + ctrl_b + cs_b + rot_pen + safe_sweet_bonus(poiss["ms1_under35"]) + tier_bonus + vol_pen, 2),
+        })
+
+    # 7j) MS 2 & 3.5 ALT (Net Deplasman Favorisi + Az Gollu Galibiyet — Yalnizca 1. Liglerde & %100 Canli Oranla!)
+    if (
+        allow_away_picks
+        and league_id not in HIGH_TEMPO_NO_UNDER_LEAGUES
+        and poiss["ms2"] >= 0.58
+        and poiss["ms2_under35"] >= 0.48
+        and total_xg <= 2.65
+        and h_l5_tot <= 3.30
+        and a_l5_tot <= 3.30
+        and h2h_over35 <= 1
+        and a_form_pct >= 60
+        and a_recent_losses <= 1
+        and a_win_ok
+        and not blowout_both
+    ):
+        ctrl_b = 3.0 if league_id in CONTROLLED_UNDER_LEAGUES else 0.0
+        cs_b = 2.5 if (a_cs is not None and a_cs >= 0.32) else 0.0
+        rot_pen = -6.0 if away_cong_note else 0.0
+        base_info["safe_angles"].append({
+            "pick": "MS 2 & 3.5 Alt", "pick_key": "ms2_under35",
+            "prob": poiss["ms2_under35"],
+            "est_odds": estimate_fair_odd(poiss["ms2_under35"]),
+            "ban_safe1": bool(away_cong_note),
+            "pre_score": round(poiss["ms2_under35"] * 100 + 8.0 + ctrl_b + cs_b + rot_pen + safe_sweet_bonus(poiss["ms2_under35"]) + tier_bonus + vol_pen, 2),
         })
 
     # =========================================================================
@@ -2329,11 +2509,17 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
 
     pk = angle["pick_key"]
     is_btts = (pk == "btts_yes")
-    is_combo25 = pk in ("ms1_over25", "ms2_over25")
-    is_promoted = pk in ("home_over15", "away_over15", "ms1_over15", "ms2_over15", "ms1_over25", "ms2_over25")
+    is_combo_tight = pk in ("ms1_over25", "ms2_over25", "ms1_under35", "ms2_under35")
+    is_combo_u45 = pk in ("ms1_under45", "ms2_under45")
+    is_promoted = pk in (
+        "home_over15", "away_over15", "ms1_over15", "ms2_over15",
+        "ms1_over25", "ms2_over25", "ms1_under35", "ms2_under35", "ms1_under45", "ms2_under45",
+    )
 
     # Deplasman tarafi yasakli liglerde ek guvenlik kilidi
-    if pk in ("dcx2", "ms2", "away_over15", "ms2_over15", "ms2_over25") and match_info.get("league_id") in NO_AWAY_PICK_LEAGUES:
+    if pk in ("dcx2", "ms2", "away_over15", "ms2_over15", "ms2_over25", "ms2_under35", "ms2_under45") and match_info.get("league_id") in NO_AWAY_PICK_LEAGUES:
+        return None
+    if pk in ("ms1_under35", "ms2_under35", "ms1_under45", "ms2_under45") and match_info.get("league_id") in HIGH_TEMPO_NO_UNDER_LEAGUES:
         return None
 
     # DEPLASMAN PIYASA FAVORISI & CIFTE SANS ANA 1-X-2 KILIDI (Kilit 2)
@@ -2362,10 +2548,10 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
         return None
 
     min_o = BTTS_MIN_ODDS if is_btts else SAFE_MIN_ODDS
-    max_o = BTTS_MAX_ODDS if is_btts else (COMBO25_MAX_ODDS if is_combo25 else SAFE_MAX_ODDS)
+    max_o = BTTS_MAX_ODDS if is_btts else (COMBO25_MAX_ODDS if is_combo_tight else SAFE_MAX_ODDS)
     sweet_min = BTTS_SWEET_MIN if is_btts else SAFE_SWEET_MIN
-    sweet_max = BTTS_SWEET_MAX if is_btts else (1.62 if is_combo25 else SAFE_SWEET_MAX)
-    min_mkt_p = BTTS_MIN_MARKET_TRUE_PROB if is_btts else (0.50 if is_combo25 else MIN_MARKET_TRUE_PROB)
+    sweet_max = BTTS_SWEET_MAX if is_btts else (1.62 if is_combo_tight else SAFE_SWEET_MAX)
+    min_mkt_p = BTTS_MIN_MARKET_TRUE_PROB if is_btts else (0.50 if is_combo_tight else MIN_MARKET_TRUE_PROB)
 
     if odd < min_o or odd > max_o:
         return None
@@ -2403,11 +2589,11 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
         live_bonus = 3.5 if is_live_iddaa else 1.5
 
     # Minimum uzlasma olasiligi esigi
-    min_cons = MIN_BTTS_CONSENSUS_PROB if is_btts else (0.52 if is_combo25 else MIN_CONSENSUS_PROB)
+    min_cons = MIN_BTTS_CONSENSUS_PROB if is_btts else (0.52 if is_combo_tight else (0.58 if is_combo_u45 else MIN_CONSENSUS_PROB))
     if consensus_prob < min_cons:
         return None
 
-    raw_delta = angle["pre_score"] - (model_prob * 100.0) - (8.0 if (is_btts or is_combo25) else 0.0)
+    raw_delta = angle["pre_score"] - (model_prob * 100.0) - (8.0 if (is_btts or is_combo_tight) else (4.0 if is_combo_u45 else 0.0))
     profile_delta = max(-8.0, min(8.0, raw_delta * 0.45))
     sweet_bonus = 5.0 if (sweet_min <= odd <= sweet_max) else 0.0
     btts_parity_bonus = 0.0
@@ -2418,8 +2604,10 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
             btts_parity_bonus = 4.0
         else:
             btts_parity_bonus = 2.5
-    elif is_combo25 and src == "piyasa":
+    elif is_combo_tight and src == "piyasa":
         btts_parity_bonus = 6.0 if consensus_prob >= 0.58 else 4.0
+    elif is_combo_u45 and src == "piyasa":
+        btts_parity_bonus = 4.0 if consensus_prob >= 0.62 else 2.5
 
     tier_bonus = 3.0 if match_info.get("is_tier1") else -4.0
     vol_pen = -5.0 if match_info.get("is_volatile") else 0.0
@@ -2482,14 +2670,18 @@ def _diagnose_market_stage_for_angle(ang, lid, market_odds_dict, poiss_probs_map
     pk = ang["pick_key"]
     lbl = ang["pick"]
     is_btts = (pk == "btts_yes")
-    is_combo25 = pk in ("ms1_over25", "ms2_over25")
-    is_promoted = pk in ("home_over15", "away_over15", "ms1_over15", "ms2_over15", "ms1_over25", "ms2_over25")
+    is_combo_tight = pk in ("ms1_over25", "ms2_over25", "ms1_under35", "ms2_under35")
+    is_combo_u45 = pk in ("ms1_under45", "ms2_under45")
+    is_promoted = pk in (
+        "home_over15", "away_over15", "ms1_over15", "ms2_over15",
+        "ms1_over25", "ms2_over25", "ms1_under35", "ms2_under35", "ms1_under45", "ms2_under45",
+    )
     is_uefa = lid in UEFA_COMPETITIONS
     mkt_weight = UEFA_MARKET_WEIGHT if is_uefa else 0.55
     mdl_weight = 1.0 - mkt_weight
     max_overconf = (0.13 if is_btts else UEFA_MAX_MODEL_OVERCONFIDENCE) if is_uefa else (0.16 if is_btts else MAX_MODEL_OVERCONFIDENCE)
 
-    if pk in ("dcx2", "ms2", "away_over15", "ms2_over15", "ms2_over25") and lid in NO_AWAY_PICK_LEAGUES:
+    if pk in ("dcx2", "ms2", "away_over15", "ms2_over15", "ms2_over25", "ms2_under35", "ms2_under45") and lid in NO_AWAY_PICK_LEAGUES:
         return f"{lbl}: Konferans Ligi / alt lig deplasman yasağı"
 
     o_ms1 = market_odds_dict.get("ms1")
@@ -2521,13 +2713,13 @@ def _diagnose_market_stage_for_angle(ang, lid, market_odds_dict, poiss_probs_map
         return f"{lbl}: Piyasa oranı (@{odd:.2f}) modelle uyumsuz (sahte market koruması)"
 
     min_o = BTTS_MIN_ODDS if is_btts else SAFE_MIN_ODDS
-    max_o = BTTS_MAX_ODDS if is_btts else (COMBO25_MAX_ODDS if is_combo25 else SAFE_MAX_ODDS)
+    max_o = BTTS_MAX_ODDS if is_btts else (COMBO25_MAX_ODDS if is_combo_tight else SAFE_MAX_ODDS)
     if odd < min_o:
         return f"{lbl} oranı @{odd:.2f} (< {min_o:.2f} taban)"
     if odd > max_o:
         return f"{lbl} oranı @{odd:.2f} (> {max_o:.2f} tavan)"
 
-    min_mkt_p = BTTS_MIN_MARKET_TRUE_PROB if is_btts else (0.50 if is_combo25 else MIN_MARKET_TRUE_PROB)
+    min_mkt_p = BTTS_MIN_MARKET_TRUE_PROB if is_btts else (0.50 if is_combo_tight else MIN_MARKET_TRUE_PROB)
     if mkt_p < min_mkt_p:
         return f"{lbl}: Piyasa ihtimali %{int(round(mkt_p*100))} (< %{int(round(min_mkt_p*100))} eşiği)"
 
@@ -2536,7 +2728,7 @@ def _diagnose_market_stage_for_angle(ang, lid, market_odds_dict, poiss_probs_map
         return f"{lbl}: Model–Piyasa sapması %{int(round(diff*100))} (> %{int(round(max_overconf*100))} kilidi)"
 
     cons = (mkt_weight * mkt_p) + (mdl_weight * ang["prob"])
-    min_cons = MIN_BTTS_CONSENSUS_PROB if is_btts else (0.52 if is_combo25 else MIN_CONSENSUS_PROB)
+    min_cons = MIN_BTTS_CONSENSUS_PROB if is_btts else (0.52 if is_combo_tight else (0.58 if is_combo_u45 else MIN_CONSENSUS_PROB))
     if cons < min_cons:
         return f"{lbl}: Uzlaşma olasılığı %{int(round(cons*100))} (< %{int(round(min_cons*100))} eşiği)"
 
@@ -2748,6 +2940,22 @@ def diagnose_radar_pick_rejection(best_lean, ctx, market_odds_dict, existing_rea
         if xg_a < 1.80 or a_l5_gf < 1.50 or a_form < 60 or a_losses > 1:
             return f"{lbl}: Ağır deplasman favorisi gol/form eşikleri sağlanmadı"
 
+    elif pk in ("ms1_under35", "ms1_under45"):
+        if lid in HIGH_TEMPO_NO_UNDER_LEAGUES:
+            return f"{lbl}: Yüksek tempolu ligde Alt kombosu kapalı"
+        max_xg_lim = 2.65 if pk == "ms1_under35" else 3.05
+        if tot_xg > max_xg_lim or h_form < 55 or h_losses > 1:
+            return f"{lbl}: Kontrollü ev favorisi gol/form eşikleri sağlanmadı"
+
+    elif pk in ("ms2_under35", "ms2_under45"):
+        if lid in NO_AWAY_PICK_LEAGUES:
+            return f"{lbl}: Konferans Ligi / alt lig deplasman yasağı"
+        if lid in HIGH_TEMPO_NO_UNDER_LEAGUES:
+            return f"{lbl}: Yüksek tempolu ligde Alt kombosu kapalı"
+        max_xg_lim = 2.65 if pk == "ms2_under35" else 3.05
+        if tot_xg > max_xg_lim or a_form < 60 or a_losses > 1:
+            return f"{lbl}: Kontrollü deplasman favorisi gol/form eşikleri sağlanmadı"
+
     # 2) On-istatistigi gectiyse resmi piyasa/oran/uzlasma asamasindaki elenme sebebini bul
     ang_like = {"pick": lbl, "pick_key": pk, "prob": poiss.get(pk, 0.55)}
     return _diagnose_market_stage_for_angle(ang_like, lid, market_odds_dict, poiss)
@@ -2843,6 +3051,10 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
         poiss["ms2_over15"] = min(poiss["ms2"] * 0.94, poiss["ms2_over15"] * (poiss["ms2"] / raw_a))
         poiss["ms1_over25"] = min(poiss["ms1"] * 0.85, poiss["over25"] * 0.92, poiss["ms1_over25"] * (poiss["ms1"] / raw_h))
         poiss["ms2_over25"] = min(poiss["ms2"] * 0.85, poiss["over25"] * 0.92, poiss["ms2_over25"] * (poiss["ms2"] / raw_a))
+        poiss["ms1_under35"] = min(poiss["ms1"] * 0.92, poiss["under35"] * 0.95, poiss["ms1_under35"] * (poiss["ms1"] / raw_h))
+        poiss["ms2_under35"] = min(poiss["ms2"] * 0.92, poiss["under35"] * 0.95, poiss["ms2_under35"] * (poiss["ms2"] / raw_a))
+        poiss["ms1_under45"] = min(poiss["ms1"] * 0.97, poiss["under45"] * 0.97, poiss["ms1_under45"] * (poiss["ms1"] / raw_h))
+        poiss["ms2_under45"] = min(poiss["ms2"] * 0.97, poiss["under45"] * 0.97, poiss["ms2_under45"] * (poiss["ms2"] / raw_a))
 
     h2h_recent = h2h_list[:5]
     h2h_btts = h2h_over35 = h2h_total_goals = 0
@@ -2878,6 +3090,8 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
         candidate_defs.extend([
             ("under35", "3.5 Alt", poiss["under35"]),
             ("under25", "2.5 Alt", poiss["under25"]),
+            ("ms1_under45", "MS 1 & 4.5 Alt", poiss["ms1_under45"]),
+            ("ms1_under35", "MS 1 & 3.5 Alt", poiss["ms1_under35"]),
         ])
     if allow_away:
         candidate_defs.extend([
@@ -2887,6 +3101,11 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
             ("ms2_over15", "MS 2 & 1.5 Üst", poiss["ms2_over15"]),
             ("ms2_over25", "MS 2 & 2.5 Üst", poiss["ms2_over25"]),
         ])
+        if allow_under:
+            candidate_defs.extend([
+                ("ms2_under45", "MS 2 & 4.5 Alt", poiss["ms2_under45"]),
+                ("ms2_under35", "MS 2 & 3.5 Alt", poiss["ms2_under35"]),
+            ])
 
     o_ms1 = market_odds_dict.get("ms1") if market_odds_dict else None
     o_msx = market_odds_dict.get("msx") if market_odds_dict else None
@@ -2950,6 +3169,14 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
             continue
         elif pk in ("ms1_over25", "ms2_over25") and m_prob < 0.45:
             continue
+        elif pk == "ms1_under35" and (m_prob < 0.46 or total_xg > 2.75 or h_form_pct < 45 or h_rec_losses >= 3):
+            continue
+        elif pk == "ms2_under35" and (m_prob < 0.46 or total_xg > 2.75 or a_form_pct < 50 or a_rec_losses >= 3):
+            continue
+        elif pk == "ms1_under45" and (m_prob < 0.52 or total_xg > 3.15 or h_form_pct < 45 or h_rec_losses >= 3):
+            continue
+        elif pk == "ms2_under45" and (m_prob < 0.52 or total_xg > 3.15 or a_form_pct < 50 or a_rec_losses >= 3):
+            continue
 
         # Piyasa cok acik sekilde karsiysa sacma deplasman/ev secimini ele
         if pk in ("dcx2", "ms2") and o_ms1 is not None and o_ms2 is not None and o_ms2 > o_ms1 + 0.15:
@@ -2966,7 +3193,7 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
             continue
 
         real_odd = market_odds_dict.get(pk) if market_odds_dict else None
-        is_prom = pk in ("home_over15", "away_over15", "ms1_over15", "ms2_over15", "ms1_over25", "ms2_over25")
+        is_prom = pk in ("home_over15", "away_over15", "ms1_over15", "ms2_over15", "ms1_over25", "ms2_over25", "ms1_under35", "ms2_under35", "ms1_under45", "ms2_under45")
 
         if real_odd is not None:
             odd = real_odd
@@ -3019,6 +3246,10 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
             win_fav_b = 5.5
         elif pk in ("ms1_over25", "ms2_over25") and src == "piyasa" and 1.25 <= odd <= 1.95:
             win_fav_b = 8.5
+        elif pk in ("ms1_under35", "ms2_under35") and src == "piyasa" and 1.25 <= odd <= 1.90:
+            win_fav_b = 8.0
+        elif pk in ("ms1_under45", "ms2_under45") and src == "piyasa" and 1.20 <= odd <= 1.72:
+            win_fav_b = 7.5
 
         btts_b = 6.5 if (pk == "btts_yes" and src == "piyasa" and cons >= 0.54 and odd <= 1.75) else 0.0
         o25_b = 5.0 if (pk == "over25" and src == "piyasa" and cons >= 0.57 and 1.25 <= odd <= 1.75) else 0.0
@@ -3189,7 +3420,7 @@ def apply_preselection_injury_filter(pick_obj, inj_resp):
     a_cnt = len(away_players)
     pk = pick_obj["pick_key"]
 
-    if pk in ("ms1", "dc1x", "home_over15", "ms1_over15", "ms1_over25"):
+    if pk in ("ms1", "dc1x", "home_over15", "ms1_over15", "ms1_over25", "ms1_under35", "ms1_under45"):
         if h_cnt >= 7:
             print(f"[SAKATLIK ELEME] {pick_obj['home']} - {pick_obj['away']} ({pick_obj['pick']}): Ev sahibinde {h_cnt} eksik -> elendi.")
             return False
@@ -3198,7 +3429,7 @@ def apply_preselection_injury_filter(pick_obj, inj_resp):
             pick_obj["ban_safe1"] = True
         elif a_cnt >= 4:
             pick_obj["score_rank"] = round(pick_obj["score_rank"] + 2.0, 2)
-    elif pk in ("ms2", "dcx2", "away_over15", "ms2_over15", "ms2_over25"):
+    elif pk in ("ms2", "dcx2", "away_over15", "ms2_over15", "ms2_over25", "ms2_under35", "ms2_under45"):
         if a_cnt >= 7:
             print(f"[SAKATLIK ELEME] {pick_obj['home']} - {pick_obj['away']} ({pick_obj['pick']}): Deplasmanda {a_cnt} eksik -> elendi.")
             return False
@@ -3560,6 +3791,14 @@ def build_rule_based_turkish_analysis(p):
         parts.append(f"Ağır ev favorisi ve yüksek gol beklentisi: {p['home']} %{m['prob_ms1']} galibiyet ve toplam {total_xg} xG (2.5 Üst %{m['prob_over25']}) ile öne çıkıyor; yasal piyasada 'MS 1 & 2.5 Üst' (@{p['odds']}) yakalandı.")
     elif pk == "ms2_over25":
         parts.append(f"Ağır deplasman favorisi ve yüksek gol beklentisi: {p['away']} %{m['prob_ms2']} galibiyet ve toplam {total_xg} xG (2.5 Üst %{m['prob_over25']}) ile öne çıkıyor; yasal piyasada 'MS 2 & 2.5 Üst' (@{p['odds']}) yakalandı.")
+    elif pk == "ms1_under35":
+        parts.append(f"Kontrollü ev favorisi: {p['home']} %{m['prob_ms1']} galibiyet ve toplam {total_xg} xG (3.5 Alt %{m['prob_under35']}) ile az gollü üstünlük profili çiziyor; canlı piyasada 'MS 1 & 3.5 Alt' (@{p['odds']}) öne çıktı.")
+    elif pk == "ms2_under35":
+        parts.append(f"Kontrollü deplasman favorisi: {p['away']} %{m['prob_ms2']} galibiyet ve toplam {total_xg} xG (3.5 Alt %{m['prob_under35']}) ile az gollü üstünlük profili çiziyor; canlı piyasada 'MS 2 & 3.5 Alt' (@{p['odds']}) öne çıktı.")
+    elif pk == "ms1_under45":
+        parts.append(f"Net ev favorisi ve dengeli skor bandı: {p['home']} %{m['prob_ms1']} galibiyet ihtimali ve toplam {total_xg} xG ile baskın; düşük düz oran yerine 'MS 1 & 4.5 Alt' (@{p['odds']}) seçildi.")
+    elif pk == "ms2_under45":
+        parts.append(f"Net deplasman favorisi ve dengeli skor bandı: {p['away']} %{m['prob_ms2']} galibiyet ihtimali ve toplam {total_xg} xG ile baskın; düşük düz oran yerine 'MS 2 & 4.5 Alt' (@{p['odds']}) seçildi.")
     else:
         dom_txt = ""
         if pk in ("ms1", "dc1x") and m.get("home_unbeaten_pct") is not None:
@@ -3654,7 +3893,7 @@ def run_pipeline():
         print(f"[ATLANDI] {today_iso} gunu icin sabah bulteni zaten guncel. API kotasi korundu.")
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.15 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.16 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -3947,7 +4186,7 @@ def run_pipeline():
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam + KG4 Motor v8.15 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam + KG4 Motor v8.16 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
