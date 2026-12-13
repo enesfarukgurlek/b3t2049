@@ -864,5 +864,416 @@
         "won": false
       }
     ]
+  },
+  {
+    "date": "2026-12-12",
+    "mode": "dual_safe",
+    "safe_won": 2,
+    "safe_total": 3,
+    "value_won": 3,
+    "value_total": 3,
+    "btts_won": 4,
+    "btts_total": 4,
+    "radar_won": 18,
+    "radar_total": 27,
+    "matches": [
+      {
+        "match": "Falkirk - Aberdeen",
+        "league": "Premiership (Scotland)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.27,
+        "score": "0-0",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "FC Zurich - Grasshoppers",
+        "league": "Super League (Switzerland)",
+        "pick": "KG Var",
+        "odds": 1.38,
+        "score": "2-2",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Nice - Lens",
+        "league": "Ligue 1 (France)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.3,
+        "score": "1-2",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": false
+      },
+      {
+        "match": "FC ST. Gallen - FC Vaduz",
+        "league": "Super League (Switzerland)",
+        "pick": "KG Var",
+        "odds": 1.28,
+        "score": "1-2",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "RAAL La Louvière - Antwerp",
+        "league": "Jupiler Pro League (Belgium)",
+        "pick": "KG Var",
+        "odds": 1.61,
+        "score": "2-2",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Rapid Vienna - Ried",
+        "league": "Bundesliga (Austria)",
+        "pick": "Ev 1.5 Üst",
+        "odds": 1.28,
+        "score": "4-0",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "FC Zurich - Grasshoppers",
+        "league": "Super League (Switzerland)",
+        "pick": "KG Var",
+        "odds": 1.38,
+        "score": "2-2",
+        "coupon": "btts",
+        "is_official": false,
+        "won": true
+      },
+      {
+        "match": "FC ST. Gallen - FC Vaduz",
+        "league": "Super League (Switzerland)",
+        "pick": "KG Var",
+        "odds": 1.28,
+        "score": "1-2",
+        "coupon": "btts",
+        "is_official": false,
+        "won": true
+      },
+      {
+        "match": "RAAL La Louvière - Antwerp",
+        "league": "Jupiler Pro League (Belgium)",
+        "pick": "KG Var",
+        "odds": 1.61,
+        "score": "2-2",
+        "coupon": "btts",
+        "is_official": false,
+        "won": true
+      },
+      {
+        "match": "Nice - Lens",
+        "league": "Ligue 1 (France)",
+        "pick": "KG Var",
+        "odds": 1.37,
+        "score": "1-2",
+        "coupon": "btts",
+        "is_official": false,
+        "won": true
+      },
+      {
+        "match": "Erzurumspor FK - Kasımpaşa",
+        "league": "Süper Lig (Turkey)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.28,
+        "score": "0-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1X: Model ihtimali %50 (< %62 eşiği)",
+        "won": false
+      },
+      {
+        "match": "Keçiörengücü - Mardin 1969",
+        "league": "1. Lig (Turkey)",
+        "pick": "2.5 Alt",
+        "odds": 1.3,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Alt: Gol beklentisi eşik üstünde (xG 2.75)",
+        "won": true
+      },
+      {
+        "match": "Sivasspor - Fatih Karagümrük",
+        "league": "1. Lig (Turkey)",
+        "pick": "KG Var",
+        "odds": 1.53,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Model ihtimali %54 (< %56 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Levante - Alaves",
+        "league": "La Liga (Spain)",
+        "pick": "KG Var",
+        "odds": 1.48,
+        "score": "3-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Ev sahibi son 5 maç gol üretimi düşük (0.60 < 1.00)",
+        "won": true
+      },
+      {
+        "match": "Alanyaspor - Samsunspor",
+        "league": "Süper Lig (Turkey)",
+        "pick": "KG Var",
+        "odds": 1.5,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Ev sahibi son 5 maç gol üretimi düşük (0.60 < 1.00)",
+        "won": true
+      },
+      {
+        "match": "Pendikspor - Muğlaspor",
+        "league": "1. Lig (Turkey)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.15,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1X: Ev sahibi son 5 maçta 3 yenilgi aldı",
+        "won": false
+      },
+      {
+        "match": "Cagliari - Venezia",
+        "league": "Serie A (Italy)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.35,
+        "score": "0-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1X: Ev sahibi son 5 maç formu zayıf (%20 < %40)",
+        "won": true
+      },
+      {
+        "match": "Borussia Dortmund - FC Augsburg",
+        "league": "Bundesliga (Germany)",
+        "pick": "KG Var",
+        "odds": 1.3,
+        "score": "4-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Gol yememe (duvar savunma) oranı %50 (> %35 sınırı)",
+        "won": true
+      },
+      {
+        "match": "VfB Stuttgart - Union Berlin",
+        "league": "Bundesliga (Germany)",
+        "pick": "MS 1",
+        "odds": 1.28,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "MS 1: Ev sahibi son 5 formu %53 (< %55 eşiği)",
+        "won": true
+      },
+      {
+        "match": "1. FC Köln - RB Leipzig",
+        "league": "Bundesliga (Germany)",
+        "pick": "KG Var",
+        "odds": 1.25,
+        "score": "4-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var oranı @1.25 (< 1.28 taban)",
+        "won": true
+      },
+      {
+        "match": "SC Paderborn 07 - SV Elversberg",
+        "league": "Bundesliga (Germany)",
+        "pick": "KG Var",
+        "odds": 1.3,
+        "score": "1-4",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Gol atamama (kısır hücum) oranı %67 (> %28 sınırı)",
+        "won": true
+      },
+      {
+        "match": "Fulham - Brentford",
+        "league": "Premier League (England)",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.22,
+        "score": "0-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Sakatlık/eksik kadro filtresinden elendi",
+        "won": true
+      },
+      {
+        "match": "Ipswich - Newcastle",
+        "league": "Premier League (England)",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.17,
+        "score": "0-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "X2: Deplasman form üstünlüğü yetersiz (%53 vs %7)",
+        "won": true
+      },
+      {
+        "match": "Liverpool - Leeds",
+        "league": "Premier League (England)",
+        "pick": "KG Var",
+        "odds": 1.47,
+        "score": "0-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Sakatlık/eksik kadro filtresinden elendi",
+        "won": false
+      },
+      {
+        "match": "Villarreal - Rayo Vallecano",
+        "league": "La Liga (Spain)",
+        "pick": "MS 1",
+        "odds": 1.5,
+        "score": "2-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "MS 1: Ev sahibi son 5 maçta 2 yenilgi aldı",
+        "won": true
+      },
+      {
+        "match": "Eyüpspor - Galatasaray",
+        "league": "Süper Lig (Turkey)",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.24,
+        "score": "0-4",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "X2: Deplasman net piyasa favorisi değil (MS2 @-)",
+        "won": true
+      },
+      {
+        "match": "Bodrum FK - Iğdır FK",
+        "league": "1. Lig (Turkey)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.19,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1X Çifte Şans: Kalite tabanı (74) altında kaldı",
+        "won": false
+      },
+      {
+        "match": "Paris Saint Germain - Paris FC",
+        "league": "Ligue 1 (France)",
+        "pick": "2.5 Alt",
+        "odds": 1.53,
+        "score": "2-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Alt: Gol beklentisi eşik üstünde (xG 2.41)",
+        "won": true
+      },
+      {
+        "match": "Lecce - Sassuolo",
+        "league": "Serie A (Italy)",
+        "pick": "KG Var",
+        "odds": 1.49,
+        "score": "0-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Ev sahibi son 5 maç gol üretimi düşük (0.80 < 1.00)",
+        "won": false
+      },
+      {
+        "match": "Malaga - Barcelona",
+        "league": "La Liga (Spain)",
+        "pick": "Dep 1.5 Üst",
+        "odds": 1.15,
+        "score": "0-6",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "İlk 6 kupon sıralamasının dışında kaldı",
+        "won": true
+      },
+      {
+        "match": "Manchester City - Chelsea",
+        "league": "Premier League (England)",
+        "pick": "KG Var",
+        "odds": 1.42,
+        "score": "3-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Gol atamama (kısır hücum) oranı %33 (> %28 sınırı)",
+        "won": true
+      },
+      {
+        "match": "Borussia Mönchengladbach - Eintracht Frankfurt",
+        "league": "Bundesliga (Germany)",
+        "pick": "KG Var",
+        "odds": 1.24,
+        "score": "2-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "İlk 6 kupon sıralamasının dışında kaldı",
+        "won": true
+      },
+      {
+        "match": "Angers - Strasbourg",
+        "league": "Ligue 1 (France)",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.15,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "X2: Deplasman form üstünlüğü yetersiz (%40 vs %0)",
+        "won": false
+      },
+      {
+        "match": "Como - Bologna",
+        "league": "Serie A (Italy)",
+        "pick": "2.5 Alt",
+        "odds": 1.28,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Alt: Son 5 maç / H2H gol patlama riski var",
+        "won": false
+      },
+      {
+        "match": "Stade Brestois 29 - Estac Troyes",
+        "league": "Ligue 1 (France)",
+        "pick": "MS 1",
+        "odds": 1.58,
+        "score": "0-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "MS 1: Uzlaşma olasılığı %57 (< %62 eşiği)",
+        "won": false
+      },
+      {
+        "match": "Le Havre - Le Mans",
+        "league": "Ligue 1 (France)",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.34,
+        "score": "2-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "X2: Deplasman form üstünlüğü yetersiz (%53 vs %20)",
+        "won": false
+      },
+      {
+        "match": "Real Betis - Racing Santander",
+        "league": "La Liga (Spain)",
+        "pick": "KG Var",
+        "odds": 1.27,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "İlk 6 kupon sıralamasının dışında kaldı",
+        "won": true
+      }
+    ]
   }
 ]
