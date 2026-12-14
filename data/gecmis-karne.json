@@ -1275,5 +1275,362 @@
         "won": true
       }
     ]
+  },
+  {
+    "date": "2026-12-13",
+    "mode": "dual_safe",
+    "safe_won": 3,
+    "safe_total": 3,
+    "value_won": 2,
+    "value_total": 3,
+    "btts_won": 2,
+    "btts_total": 3,
+    "radar_won": 14,
+    "radar_total": 23,
+    "matches": [
+      {
+        "match": "FC Luzern - Servette FC",
+        "league": "Super League (Switzerland)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.2,
+        "score": "4-2",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Fenerbahçe - Trabzonspor",
+        "league": "Süper Lig (Turkey)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.15,
+        "score": "3-1",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "KV Mechelen - Union St. Gilloise",
+        "league": "Jupiler Pro League (Belgium)",
+        "pick": "MS 2",
+        "odds": 1.24,
+        "score": "0-4",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Lazio - AS Roma",
+        "league": "Serie A (Italy)",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.23,
+        "score": "2-1",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": false
+      },
+      {
+        "match": "Anderlecht - Charleroi",
+        "league": "Jupiler Pro League (Belgium)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.14,
+        "score": "3-0",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Ümraniyespor - Batman Petrolspor",
+        "league": "1. Lig (Turkey)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.24,
+        "score": "2-0",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Ümraniyespor - Batman Petrolspor",
+        "league": "1. Lig (Turkey)",
+        "pick": "KG Var",
+        "odds": 1.49,
+        "score": "2-0",
+        "coupon": "btts",
+        "is_official": false,
+        "won": false
+      },
+      {
+        "match": "Cracovia Krakow - Lech Poznan",
+        "league": "Ekstraklasa (Poland)",
+        "pick": "KG Var",
+        "odds": 1.37,
+        "score": "1-4",
+        "coupon": "btts",
+        "is_official": false,
+        "won": true
+      },
+      {
+        "match": "Rennes - Monaco",
+        "league": "Ligue 1 (France)",
+        "pick": "KG Var",
+        "odds": 1.35,
+        "score": "4-2",
+        "coupon": "btts",
+        "is_official": false,
+        "won": true
+      },
+      {
+        "match": "Kocaelispor - Gençlerbirliği S.K.",
+        "league": "Süper Lig (Turkey)",
+        "pick": "3.5 Alt",
+        "odds": 1.04,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Yasal ön bültende oranı bulunamadı",
+        "won": true
+      },
+      {
+        "match": "Bandırmaspor - Kayserispor",
+        "league": "1. Lig (Turkey)",
+        "pick": "KG Var",
+        "odds": 1.5,
+        "score": "2-4",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: İki taraflı gol beklentisi (xG 1.10–2.02) eşik altında",
+        "won": true
+      },
+      {
+        "match": "Boluspor - İstanbulspor",
+        "league": "1. Lig (Turkey)",
+        "pick": "KG Var",
+        "odds": 1.57,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Model ihtimali %54 (< %56 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Atletico Madrid - Valencia",
+        "league": "La Liga (Spain)",
+        "pick": "KG Var",
+        "odds": 1.84,
+        "score": "2-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Gol yememe (duvar savunma) oranı %57 (> %35 sınırı)",
+        "won": true
+      },
+      {
+        "match": "Göztepe - Konyaspor",
+        "league": "Süper Lig (Turkey)",
+        "pick": "3.5 Alt",
+        "odds": 1.05,
+        "score": "3-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Yasal ön bültende oranı bulunamadı",
+        "won": false
+      },
+      {
+        "match": "Rizespor - Başakşehir",
+        "league": "Süper Lig (Turkey)",
+        "pick": "KG Var",
+        "odds": 1.28,
+        "score": "2-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Gol atamama (kısır hücum) oranı %50 (> %28 sınırı)",
+        "won": false
+      },
+      {
+        "match": "Arsenal - Bournemouth",
+        "league": "Premier League (England)",
+        "pick": "KG Var",
+        "odds": 1.62,
+        "score": "4-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Model ihtimali %55 (< %56 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Lorient - Lille",
+        "league": "Ligue 1 (France)",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.25,
+        "score": "2-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "X2: Deplasman form üstünlüğü yetersiz (%47 vs %47)",
+        "won": false
+      },
+      {
+        "match": "Brighton - Everton",
+        "league": "Premier League (England)",
+        "pick": "2.5 Alt",
+        "odds": 1.27,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Alt: Gol beklentisi eşik üstünde (xG 2.46)",
+        "won": false
+      },
+      {
+        "match": "Inter - Torino",
+        "league": "Serie A (Italy)",
+        "pick": "MS 1",
+        "odds": 1.14,
+        "score": "3-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "MS 1: Ev sahibi son 5 formu %53 (< %55 eşiği)",
+        "won": false
+      },
+      {
+        "match": "Sunderland - Nottingham Forest",
+        "league": "Premier League (England)",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.14,
+        "score": "2-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "X2: Deplasman form üstünlüğü yetersiz (%53 vs %47)",
+        "won": true
+      },
+      {
+        "match": "FSV Mainz 05 - SC Freiburg",
+        "league": "Bundesliga (Germany)",
+        "pick": "KG Var",
+        "odds": 1.58,
+        "score": "1-4",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Gol yememe (duvar savunma) oranı %40 (> %35 sınırı)",
+        "won": true
+      },
+      {
+        "match": "Deportivo La Coruna - Athletic Club",
+        "league": "La Liga (Spain)",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.2,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "X2: Deplasman form üstünlüğü yetersiz (%53 vs %47)",
+        "won": true
+      },
+      {
+        "match": "Sarıyer - Bursaspor",
+        "league": "1. Lig (Turkey)",
+        "pick": "1.5 Üst",
+        "odds": 1.36,
+        "score": "0-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "İlk 6 kupon sıralamasının dışında kaldı",
+        "won": true
+      },
+      {
+        "match": "1899 Hoffenheim - Bayern München",
+        "league": "Bundesliga (Germany)",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.19,
+        "score": "3-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "İlk 6 kupon sıralamasının dışında kaldı",
+        "won": false
+      },
+      {
+        "match": "Coventry - Aston Villa",
+        "league": "Premier League (England)",
+        "pick": "KG Var",
+        "odds": 1.46,
+        "score": "0-6",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Gol atamama (kısır hücum) oranı %43 (> %28 sınırı)",
+        "won": false
+      },
+      {
+        "match": "Parma - Fiorentina",
+        "league": "Serie A (Italy)",
+        "pick": "KG Var",
+        "odds": 1.64,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Gol atamama (kısır hücum) oranı %43 (> %28 sınırı)",
+        "won": false
+      },
+      {
+        "match": "Real Sociedad - Getafe",
+        "league": "La Liga (Spain)",
+        "pick": "3.5 Alt",
+        "odds": 1.11,
+        "score": "2-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Toplam gol beklentisi yüksek (xG 2.90)",
+        "won": true
+      },
+      {
+        "match": "Werder Bremen - Bayer Leverkusen",
+        "league": "Bundesliga (Germany)",
+        "pick": "KG Var",
+        "odds": 1.25,
+        "score": "0-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var oranı @1.25 (< 1.28 taban)",
+        "won": false
+      },
+      {
+        "match": "Crystal Palace - Manchester United",
+        "league": "Premier League (England)",
+        "pick": "KG Var",
+        "odds": 1.32,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Gol atamama (kısır hücum) oranı %43 (> %28 sınırı)",
+        "won": true
+      },
+      {
+        "match": "Lyon - Marseille",
+        "league": "Ligue 1 (France)",
+        "pick": "KG Var",
+        "odds": 1.48,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Gol atamama (kısır hücum) oranı %33 (> %28 sınırı)",
+        "won": true
+      },
+      {
+        "match": "Napoli - AC Milan",
+        "league": "Serie A (Italy)",
+        "pick": "2.5 Alt",
+        "odds": 1.27,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Alt: Gol beklentisi eşik üstünde (xG 2.31)",
+        "won": true
+      },
+      {
+        "match": "Real Madrid - Osasuna",
+        "league": "La Liga (Spain)",
+        "pick": "1.5 Üst",
+        "odds": 1.07,
+        "score": "5-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1.5 Üst: Yasal ön bültende açılmadı (düşük oran)",
+        "won": true
+      }
+    ]
   }
 ]
