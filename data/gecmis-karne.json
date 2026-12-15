@@ -1632,5 +1632,122 @@
         "won": true
       }
     ]
+  },
+  {
+    "date": "2026-12-14",
+    "mode": "dual_safe",
+    "safe_won": 1,
+    "safe_total": 1,
+    "value_won": 3,
+    "value_total": 3,
+    "btts_won": 1,
+    "btts_total": 3,
+    "radar_won": 2,
+    "radar_total": 3,
+    "matches": [
+      {
+        "match": "Atalanta - Genoa",
+        "league": "Serie A (Italy)",
+        "pick": "2.5 Üst",
+        "odds": 1.47,
+        "score": "3-0",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "NK Lokomotiva Zagreb - Dinamo Zagreb",
+        "league": "HNL (Croatia)",
+        "pick": "2.5 Üst",
+        "odds": 1.24,
+        "score": "0-4",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Gaziantep FK - Beşiktaş",
+        "league": "Süper Lig (Turkey)",
+        "pick": "2.5 Üst",
+        "odds": 1.36,
+        "score": "1-3",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Hull City - Tottenham",
+        "league": "Premier League (England)",
+        "pick": "3.5 Alt",
+        "odds": 1.2,
+        "score": "2-0",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "NK Lokomotiva Zagreb - Dinamo Zagreb",
+        "league": "HNL (Croatia)",
+        "pick": "KG Var",
+        "odds": 1.63,
+        "score": "0-4",
+        "coupon": "btts",
+        "is_official": false,
+        "won": false
+      },
+      {
+        "match": "Atalanta - Genoa",
+        "league": "Serie A (Italy)",
+        "pick": "KG Var",
+        "odds": 1.45,
+        "score": "3-0",
+        "coupon": "btts",
+        "is_official": false,
+        "won": false
+      },
+      {
+        "match": "Piast Gliwice - Zaglebie Lubin",
+        "league": "Ekstraklasa (Poland)",
+        "pick": "KG Var",
+        "odds": 1.44,
+        "score": "3-1",
+        "coupon": "btts",
+        "is_official": false,
+        "won": true
+      },
+      {
+        "match": "Vanspor FK - Esenler Erokspor",
+        "league": "1. Lig (Turkey)",
+        "pick": "3.5 Alt",
+        "odds": 1.2,
+        "score": "0-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Toplam gol beklentisi yüksek (xG 2.69)",
+        "won": true
+      },
+      {
+        "match": "Juventus - Monza",
+        "league": "Serie A (Italy)",
+        "pick": "MS 1",
+        "odds": 1.23,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "İlk 6 kupon sıralamasının dışında kaldı",
+        "won": false
+      },
+      {
+        "match": "Espanyol - Celta Vigo",
+        "league": "La Liga (Spain)",
+        "pick": "2.5 Alt",
+        "odds": 1.52,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Alt: Son 5 maç / H2H gol patlama riski var",
+        "won": true
+      }
+    ]
   }
 ]
