@@ -1749,5 +1749,49 @@
         "won": true
       }
     ]
+  },
+  {
+    "date": "2026-12-15",
+    "mode": "dual_safe",
+    "safe_won": 0,
+    "safe_total": 0,
+    "value_won": 0,
+    "value_total": 1,
+    "btts_won": 1,
+    "btts_total": 2,
+    "radar_won": 0,
+    "radar_total": 0,
+    "matches": [
+      {
+        "match": "Doncaster - Oxford United",
+        "league": "League One (England)",
+        "pick": "2.5 Üst",
+        "odds": 1.45,
+        "score": "1-0",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": false
+      },
+      {
+        "match": "Doncaster - Oxford United",
+        "league": "League One (England)",
+        "pick": "KG Var",
+        "odds": 1.38,
+        "score": "1-0",
+        "coupon": "btts",
+        "is_official": false,
+        "won": false
+      },
+      {
+        "match": "Colchester - Port Vale",
+        "league": "League Two (England)",
+        "pick": "KG Var",
+        "odds": 1.59,
+        "score": "2-1",
+        "coupon": "btts",
+        "is_official": false,
+        "won": true
+      }
+    ]
   }
 ]
