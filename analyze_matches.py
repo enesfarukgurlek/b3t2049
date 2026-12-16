@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.17 - Iddaa mt=101+sov Duzeltmesi + Avrupa 2. Lig & Yerel Kupa Kapsami + Akilli Sakatlik & Pazartesi Denge Ayari)
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.18 - 3./4. Lig Temizligi + Buyuk Yerel Kupalar (%68 Piyasa Agirligi, 0 Ceza & Radar Kapsami))
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -90,9 +90,6 @@ TR_EU_TIER2_LEAGUES = {
     141: 79,   # Spain La Liga 2
     62: 78,    # France Ligue 2
     95: 77,    # Liga Portugal 2
-    41: 76,    # England League One
-    42: 74,    # England League Two
-    80: 75,    # Germany 3. Liga
     145: 76,   # Belgium Challenger Pro League
     180: 75,   # Scotland Championship
     219: 75,   # Austria 2. Liga
@@ -218,8 +215,22 @@ UEFA_CONFERENCE_LEAGUE_ID = 848
 UEFA_COMPETITIONS = {2, 3, 848}
 MAX_UECL_GLOBAL_PICK = 3
 
-# RADAR EKRANI LIGLERI: UEFA (CL/EL/ECL) + 5 Buyuk Lig + Turkiye Super Lig & 1. Lig
-# Bu liglerde o gun mac varsa tamamini oncelikli tarar ve "Lig & Avrupa Radari" ekraninda gosterir.
+# Buyuk Avrupa Yerel Kupalari (%68 piyasa agirligi, 2. lig cezasi 0, Radar oncelikli; kupa deplasman yasagi korunur)
+MAJOR_DOMESTIC_CUPS = {
+    45,   # FA Cup (England)
+    48,   # EFL Cup (England)
+    143,  # Copa del Rey (Spain)
+    137,  # Coppa Italia (Italy)
+    81,   # DFB Pokal (Germany)
+    66,   # Coupe de France (France)
+    206,  # Turkiye Kupasi (Turkey)
+    90,   # KNVB Beker (Netherlands)
+    96,   # Taca de Portugal (Portugal)
+    97,   # Taca da Liga (Portugal)
+}
+
+# RADAR EKRANI LIGLERI: UEFA (CL/EL/ECL) + 5 Buyuk Lig + Turkiye Super Lig & 1. Lig + Buyuk Yerel Kupalar
+# Bu liglerde o gun mac varsa oncelikli tarar ve "Lig & Avrupa Radari" ekraninda gosterir.
 RADAR_FEATURED_LEAGUES = {
     2: 100,    # UEFA Champions League
     3: 99,     # UEFA Europa League
@@ -231,6 +242,15 @@ RADAR_FEATURED_LEAGUES = {
     135: 93,   # Serie A
     78: 92,    # Bundesliga
     61: 91,    # Ligue 1
+    45: 90,    # FA Cup
+    48: 89,    # EFL Cup
+    137: 89,   # Coppa Italia
+    143: 89,   # Copa del Rey
+    81: 88,    # DFB Pokal
+    206: 88,   # Turkiye Kupasi
+    66: 87,    # Coupe de France
+    96: 87,    # Taca de Portugal
+    90: 86,    # KNVB Beker
 }
 
 # Deplasman taraf bahislerinin (X2, MS 2, Dep 1.5 Ust, MS 2 & 1.5 Ust) YASAKLI oldugu ligler:
@@ -1714,7 +1734,8 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
     league_name = lg.get("name", "Lig")
     country = lg.get("country", "")
     is_tier1 = league_id in TR_EU_TIER1_LEAGUES
-    is_dom_cup = is_european_domestic_cup(fixture)
+    is_major_cup = league_id in MAJOR_DOMESTIC_CUPS
+    is_dom_cup = is_major_cup or is_european_domestic_cup(fixture)
     is_league_match = (league_id not in UEFA_AND_CUP_LEAGUES) and (not is_dom_cup)
     kickoff_iso = fx.get("date", "")
     kickoff_ts = fx.get("timestamp") or 0
@@ -1853,6 +1874,7 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
         "is_volatile": is_volatile,
         "is_reserve_match": is_reserve_match(home_name, away_name),
         "is_dom_cup": is_dom_cup,
+        "is_major_cup": is_major_cup,
         "home_id": home_id,
         "away_id": away_id,
         "home_congested": home_cong_note,
@@ -1899,7 +1921,7 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
         "safe_angles": [],
     }
 
-    tier_bonus = 2.5 if is_tier1 else -2.0
+    tier_bonus = 2.5 if is_tier1 else (0.0 if is_major_cup else -2.0)
     vol_pen = -4.0 if is_volatile else 0.0
 
     def safe_sweet_bonus(prob_val):
@@ -2666,10 +2688,14 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
     # Kilit 3: Model 1X/X2 ihtimali %90+ iken piyasa @1.20+ veriyorsa sahte/sizan market sayip reddet!
     if pk in ("dc1x", "dcx2") and model_prob >= 0.90 and odd >= 1.20:
         return None
-    is_uefa = match_info.get("league_id") in UEFA_COMPETITIONS
-    mkt_weight = UEFA_MARKET_WEIGHT if is_uefa else 0.55
+    is_uefa_or_cup = (
+        match_info.get("league_id") in UEFA_COMPETITIONS
+        or match_info.get("league_id") in MAJOR_DOMESTIC_CUPS
+        or bool(match_info.get("is_dom_cup"))
+    )
+    mkt_weight = UEFA_MARKET_WEIGHT if is_uefa_or_cup else 0.55
     mdl_weight = 1.0 - mkt_weight
-    max_overconf = (0.13 if is_btts else UEFA_MAX_MODEL_OVERCONFIDENCE) if is_uefa else (0.16 if is_btts else MAX_MODEL_OVERCONFIDENCE)
+    max_overconf = (0.13 if is_btts else UEFA_MAX_MODEL_OVERCONFIDENCE) if is_uefa_or_cup else (0.16 if is_btts else MAX_MODEL_OVERCONFIDENCE)
 
     if src == "piyasa":
         market_prob = min(0.95, IDDAA_PAYOUT_FOR_IMPLIED / odd)
@@ -2699,8 +2725,10 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
     if consensus_prob < min_cons:
         return None
 
-    # v8.17 CIFTE CEZA DUZELTMESI: pre_score icindeki tier_bonus ve vol_pen'i once cikar ki iki kez uygulanmasin!
-    pre_tv_in_angle = (2.5 if match_info.get("is_tier1") else -2.0) + (-4.0 if match_info.get("is_volatile") else 0.0)
+    # v8.17/v8.18 CIFTE CEZA DUZELTMESI: pre_score icindeki tier_bonus ve vol_pen'i once cikar ki iki kez uygulanmasin!
+    is_maj_cup = bool(match_info.get("is_major_cup") or match_info.get("league_id") in MAJOR_DOMESTIC_CUPS)
+    pre_tier_val = 2.5 if match_info.get("is_tier1") else (0.0 if is_maj_cup else -2.0)
+    pre_tv_in_angle = pre_tier_val + (-4.0 if match_info.get("is_volatile") else 0.0)
     raw_delta = angle["pre_score"] - (model_prob * 100.0) - pre_tv_in_angle - (8.0 if (is_btts or is_combo_tight) else (4.0 if is_combo_u45 else 0.0))
     profile_delta = max(-8.0, min(8.0, raw_delta * 0.45))
     sweet_bonus = 5.0 if (sweet_min <= odd <= sweet_max) else 0.0
@@ -2717,11 +2745,11 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
     elif is_combo_u45 and src == "piyasa":
         btts_parity_bonus = 4.0 if consensus_prob >= 0.62 else 2.5
 
-    # KG Var ozel havuzunda 2. lig (Hollanda 1. Lig, TFF 1. Lig vb.) cezasi 0; Saglamlarda dengeli -2.0
+    # KG Var ozel havuzunda ve Buyuk Yerel Kupalarda 2. lig cezasi 0; diger 2. liglerde -2.0
     if is_btts:
         tier_bonus = 2.0 if match_info.get("is_tier1") else 0.0
     else:
-        tier_bonus = 2.5 if match_info.get("is_tier1") else -2.0
+        tier_bonus = 2.5 if match_info.get("is_tier1") else (0.0 if is_maj_cup else -2.0)
     vol_pen = -4.0 if match_info.get("is_volatile") else 0.0
 
     confidence = int(round(min(89, max(57, consensus_prob * 100.0))))
@@ -2788,10 +2816,10 @@ def _diagnose_market_stage_for_angle(ang, lid, market_odds_dict, poiss_probs_map
         "home_over15", "away_over15", "ms1_over15", "ms2_over15",
         "ms1_over25", "ms2_over25", "ms1_under35", "ms2_under35", "ms1_under45", "ms2_under45",
     )
-    is_uefa = lid in UEFA_COMPETITIONS
-    mkt_weight = UEFA_MARKET_WEIGHT if is_uefa else 0.55
+    is_uefa_or_cup = (lid in UEFA_COMPETITIONS) or (lid in UEFA_AND_CUP_LEAGUES)
+    mkt_weight = UEFA_MARKET_WEIGHT if is_uefa_or_cup else 0.55
     mdl_weight = 1.0 - mkt_weight
-    max_overconf = (0.13 if is_btts else UEFA_MAX_MODEL_OVERCONFIDENCE) if is_uefa else (0.16 if is_btts else MAX_MODEL_OVERCONFIDENCE)
+    max_overconf = (0.13 if is_btts else UEFA_MAX_MODEL_OVERCONFIDENCE) if is_uefa_or_cup else (0.16 if is_btts else MAX_MODEL_OVERCONFIDENCE)
 
     if pk in ("dcx2", "ms2", "away_over15", "ms2_over15", "ms2_over25", "ms2_under35", "ms2_under45") and lid in NO_AWAY_PICK_LEAGUES:
         return f"{lbl}: Konferans Ligi / alt lig deplasman yasağı"
@@ -3121,18 +3149,28 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
     h_league = h_data.get("league", {}) or {}
     a_league = a_data.get("league", {}) or {}
 
-    h_gf_home = safe_float(((h_league.get("goals") or {}).get("for") or {}).get("average", {}).get("home"), 1.35)
-    h_ga_home = safe_float(((h_league.get("goals") or {}).get("against") or {}).get("average", {}).get("home"), 1.15)
-    a_gf_away = safe_float(((a_league.get("goals") or {}).get("for") or {}).get("average", {}).get("away"), 1.15)
-    a_ga_away = safe_float(((a_league.get("goals") or {}).get("against") or {}).get("average", {}).get("away"), 1.35)
+    is_dom_cup_r = (league_id in MAJOR_DOMESTIC_CUPS) or is_european_domestic_cup(fixture)
+    h_prof = extract_team_profile(h_league, "home")
+    a_prof = extract_team_profile(a_league, "away")
 
     h_l5 = h_data.get("last_5", {}) or {}
     a_l5 = a_data.get("last_5", {}) or {}
+    h_gf_raw_r = ((h_league.get("goals") or {}).get("for") or {}).get("average", {}).get("home")
+    a_gf_raw_r = ((a_league.get("goals") or {}).get("for") or {}).get("average", {}).get("away")
+    h_ga_raw_r = ((h_league.get("goals") or {}).get("against") or {}).get("average", {}).get("home")
+    a_ga_raw_r = ((a_league.get("goals") or {}).get("against") or {}).get("average", {}).get("away")
 
-    h_l5_gf = safe_float(((h_l5.get("goals") or {}).get("for") or {}).get("average"), h_gf_home)
-    h_l5_ga = safe_float(((h_l5.get("goals") or {}).get("against") or {}).get("average"), h_ga_home)
-    a_l5_gf = safe_float(((a_l5.get("goals") or {}).get("for") or {}).get("average"), a_gf_away)
-    a_l5_ga = safe_float(((a_l5.get("goals") or {}).get("against") or {}).get("average"), a_ga_away)
+    h_l5_gf = safe_float(((h_l5.get("goals") or {}).get("for") or {}).get("average"), safe_float(h_gf_raw_r, 1.35))
+    h_l5_ga = safe_float(((h_l5.get("goals") or {}).get("against") or {}).get("average"), safe_float(h_ga_raw_r, 1.15))
+    a_l5_gf = safe_float(((a_l5.get("goals") or {}).get("for") or {}).get("average"), safe_float(a_gf_raw_r, 1.15))
+    a_l5_ga = safe_float(((a_l5.get("goals") or {}).get("against") or {}).get("average"), safe_float(a_ga_raw_r, 1.35))
+
+    h_use_l5_r = (h_prof["played_side"] < 2)
+    a_use_l5_r = (a_prof["played_side"] < 2)
+    h_gf_home = h_l5_gf if (h_use_l5_r or h_gf_raw_r is None) else safe_float(h_gf_raw_r, 1.35)
+    h_ga_home = h_l5_ga if (h_use_l5_r or h_ga_raw_r is None) else safe_float(h_ga_raw_r, 1.15)
+    a_gf_away = a_l5_gf if (a_use_l5_r or a_gf_raw_r is None) else safe_float(a_gf_raw_r, 1.15)
+    a_ga_away = a_l5_ga if (a_use_l5_r or a_ga_raw_r is None) else safe_float(a_ga_raw_r, 1.35)
 
     h_form_pct = safe_float(h_l5.get("form"), 50.0)
     a_form_pct = safe_float(a_l5.get("form"), 50.0)
@@ -3143,11 +3181,11 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
 
     home_form_arr = translate_form(h_league.get("form"))
     away_form_arr = translate_form(a_league.get("form"))
-    h_prof = extract_team_profile(h_league, "home")
-    a_prof = extract_team_profile(a_league, "away")
 
-    xg_home = (0.55 * ((h_gf_home + a_ga_away) / 2.0) + 0.45 * ((h_l5_gf + a_l5_ga) / 2.0)) * 1.06
-    xg_away = (0.55 * ((a_gf_away + h_ga_home) / 2.0) + 0.45 * ((a_l5_gf + h_l5_ga) / 2.0)) * 0.95
+    w_season_r = 0.25 if (is_dom_cup_r or h_prof["played"] < 3 or a_prof["played"] < 3) else 0.55
+    w_last5_r = 1.0 - w_season_r
+    xg_home = (w_season_r * ((h_gf_home + a_ga_away) / 2.0) + w_last5_r * ((h_l5_gf + a_l5_ga) / 2.0)) * 1.06
+    xg_away = (w_season_r * ((a_gf_away + h_ga_home) / 2.0) + w_last5_r * ((a_l5_gf + h_l5_ga) / 2.0)) * 0.95
     form_edge = max(-0.08, min(0.08, (h_form_pct - a_form_pct) / 600.0))
     xg_home = max(0.28, xg_home * (1.0 + form_edge))
     xg_away = max(0.24, xg_away * (1.0 - form_edge))
@@ -3193,10 +3231,10 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
     h2h_count = len(h2h_recent)
     h2h_avg_goals = round(h2h_total_goals / h2h_count, 2) if h2h_count > 0 else None
 
-    # Radar icin temel marketleri yasal piyasa agirligiyle (UEFA %68, Yerel Lig %55) yaristirip en mantikli 1 egilimi sec
-    is_uefa_lg = league_id in UEFA_COMPETITIONS
-    r_mkt_w = UEFA_MARKET_WEIGHT if is_uefa_lg else 0.55
-    allow_away = (league_id not in NO_AWAY_PICK_LEAGUES)
+    # Radar icin temel marketleri yasal piyasa agirligiyle (UEFA & Kupalar %68, Yerel Lig %55) yaristirip en mantikli 1 egilimi sec
+    is_uefa_or_cup_r = (league_id in UEFA_COMPETITIONS) or is_dom_cup_r
+    r_mkt_w = UEFA_MARKET_WEIGHT if is_uefa_or_cup_r else 0.55
+    allow_away = (league_id not in NO_AWAY_PICK_LEAGUES) and (not is_dom_cup_r)
     allow_under = (league_id not in HIGH_TEMPO_NO_UNDER_LEAGUES)
 
     candidate_defs = [
@@ -4025,7 +4063,7 @@ def run_pipeline():
         print(f"[ATLANDI] {today_iso} gunu icin sabah bulteni zaten guncel. API kotasi korundu.")
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.17 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.18 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -4318,7 +4356,7 @@ def run_pipeline():
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam + KG4 Motor v8.17 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam + KG4 Motor v8.18 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
