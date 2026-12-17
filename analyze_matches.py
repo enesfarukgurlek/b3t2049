@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.19 - Topluluk Yorumcu Sistemi (all_matches Bulten Export + 0 Kredili Otomatik Supabase Sonuclandirma))
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.20 - Yeni Supabase Publishable/Secret Key Tam Uyumu + Topluluk Yorumcu Otomatik Sonuclandirma)
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -1153,20 +1153,36 @@ def evaluate_pick_outcome(pick_key, hg, ag):
     return None
 
 
+def _sb_rest_base(supabase_url):
+    u = str(supabase_url or "").strip().rstrip("/")
+    if u.endswith("/rest/v1"):
+        return u
+    return u + "/rest/v1"
+
+
+def _sb_headers(supabase_key):
+    k = str(supabase_key or "").strip()
+    hdrs = {
+        "apikey": k,
+        "Content-Type": "application/json",
+    }
+    # Yeni sb_publishable_ / sb_secret_ anahtarlari JWT degildir; Authorization sadece legacy JWT (eyJ...) icin eklenir!
+    if k.startswith("eyJ"):
+        hdrs["Authorization"] = f"Bearer {k}"
+    return hdrs
+
+
 def grade_supabase_predictions(fx_list, supabase_url, supabase_key):
     """
     Supabase'deki bekleyen ('pending') topluluk tahminlerini, gunun karne isteginde
     ZATEN cekilen /fixtures?date={prev_date} sonuclariyla 0 EKSTRA API KREDISINE
     otomatik sonuclandirir (won / lost + final_score + unit_net).
+    Hem yeni sb_secret_ / sb_publishable_ hem legacy JWT anahtarlariyla tam uyumludur.
     """
     if not supabase_url or not supabase_key or not fx_list:
         return 0
-    base_url = supabase_url.rstrip("/") + "/rest/v1"
-    headers = {
-        "apikey": supabase_key,
-        "Authorization": f"Bearer {supabase_key}",
-        "Content-Type": "application/json",
-    }
+    base_url = _sb_rest_base(supabase_url)
+    headers = _sb_headers(supabase_key)
 
     score_map = {}
     for fx in fx_list:
@@ -4149,7 +4165,7 @@ def run_pipeline():
         print(f"[ATLANDI] {today_iso} gunu icin sabah bulteni zaten guncel. API kotasi korundu.")
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.19 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.20 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -4171,8 +4187,8 @@ def run_pipeline():
         try:
             yest_iso = (now_tr - timedelta(days=1)).strftime("%Y-%m-%d")
             chk_r = requests.get(
-                sb_url_env.rstrip("/") + "/rest/v1/predictions",
-                headers={"apikey": sb_key_env, "Authorization": f"Bearer {sb_key_env}"},
+                _sb_rest_base(sb_url_env) + "/predictions",
+                headers=_sb_headers(sb_key_env),
                 params={"status": "eq.pending", "match_date": f"eq.{yest_iso}", "select": "id", "limit": "1"},
                 timeout=10,
             )
@@ -4508,7 +4524,7 @@ def run_pipeline():
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam + KG4 Motor v8.19 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam + KG4 Motor v8.20 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
