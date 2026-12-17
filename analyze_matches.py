@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.18 - 3./4. Lig Temizligi + Buyuk Yerel Kupalar (%68 Piyasa Agirligi, 0 Ceza & Radar Kapsami))
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.19 - Topluluk Yorumcu Sistemi (all_matches Bulten Export + 0 Kredili Otomatik Supabase Sonuclandirma))
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -1110,6 +1110,8 @@ def evaluate_pick_outcome(pick_key, hg, ag):
     tot = hg + ag
     if pick_key == "ms1":
         return hg > ag
+    if pick_key == "msx":
+        return hg == ag
     if pick_key == "ms2":
         return ag > hg
     if pick_key == "dc1x":
@@ -1149,6 +1151,86 @@ def evaluate_pick_outcome(pick_key, hg, ag):
     if pick_key == "ms2_under45":
         return ag > hg and tot <= 4
     return None
+
+
+def grade_supabase_predictions(fx_list, supabase_url, supabase_key):
+    """
+    Supabase'deki bekleyen ('pending') topluluk tahminlerini, gunun karne isteginde
+    ZATEN cekilen /fixtures?date={prev_date} sonuclariyla 0 EKSTRA API KREDISINE
+    otomatik sonuclandirir (won / lost + final_score + unit_net).
+    """
+    if not supabase_url or not supabase_key or not fx_list:
+        return 0
+    base_url = supabase_url.rstrip("/") + "/rest/v1"
+    headers = {
+        "apikey": supabase_key,
+        "Authorization": f"Bearer {supabase_key}",
+        "Content-Type": "application/json",
+    }
+
+    score_map = {}
+    for fx in fx_list:
+        fid = (fx.get("fixture") or {}).get("id")
+        st = ((fx.get("fixture") or {}).get("status") or {}).get("short")
+        goals = fx.get("goals") or {}
+        if fid and st in ("FT", "AET", "PEN") and isinstance(goals.get("home"), int) and isinstance(goals.get("away"), int):
+            score_map[int(fid)] = (goals["home"], goals["away"])
+
+    if not score_map:
+        return 0
+
+    try:
+        r = requests.get(
+            f"{base_url}/predictions",
+            headers=headers,
+            params={"status": "eq.pending", "select": "id,fixture_id,pick_key,odds"},
+            timeout=15,
+        )
+        if r.status_code != 200:
+            print(f"[SUPABASE] Bekleyen tahminler okunamadi (HTTP {r.status_code}).")
+            return 0
+        pending_rows = r.json() or []
+    except Exception as e:
+        print(f"[SUPABASE] Okuma atlandi: {e}")
+        return 0
+
+    graded = 0
+    for row in pending_rows:
+        try:
+            fid = int(row.get("fixture_id") or 0)
+        except Exception:
+            continue
+        if fid not in score_map:
+            continue
+        hg, ag = score_map[fid]
+        won = evaluate_pick_outcome(row.get("pick_key"), hg, ag)
+        if won is None:
+            continue
+        odd_val = safe_float(row.get("odds"), 1.50)
+        if odd_val < 1.02:
+            odd_val = 1.50
+        unit_net = round(odd_val - 1.0, 2) if won else -1.0
+        patch_body = {
+            "status": "won" if won else "lost",
+            "final_score": f"{hg}-{ag}",
+            "unit_net": unit_net,
+        }
+        try:
+            pr = requests.patch(
+                f"{base_url}/predictions",
+                headers=headers,
+                params={"id": f"eq.{row['id']}"},
+                json=patch_body,
+                timeout=10,
+            )
+            if pr.status_code in (200, 204):
+                graded += 1
+        except Exception:
+            pass
+
+    if graded > 0:
+        print(f"[SUPABASE] {graded} kullanici tahmini 0 ekstra krediyle otomatik sonuclandirildi!")
+    return graded
 
 
 def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
@@ -1204,6 +1286,10 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
                     if target_ids:
                         # Free planda %100 calisan date parametresiyle onceki gunun tum biten maclarini tek istekte cek
                         fx_list = api_get("/fixtures", {"date": prev_date, "timezone": "Europe/Istanbul"}, api_key)
+                        sb_url = os.environ.get("SUPABASE_URL", "").strip()
+                        sb_key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip() or os.environ.get("SUPABASE_ANON_KEY", "").strip()
+                        if sb_url and sb_key:
+                            grade_supabase_predictions(fx_list, sb_url, sb_key)
                         score_map = {}
                         for fx in fx_list:
                             fid = (fx.get("fixture") or {}).get("id")
@@ -4063,7 +4149,7 @@ def run_pipeline():
         print(f"[ATLANDI] {today_iso} gunu icin sabah bulteni zaten guncel. API kotasi korundu.")
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.18 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.19 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -4077,6 +4163,24 @@ def run_pipeline():
 
     # 3. Dunun sonuclarini tek istekte karnele
     scorecard, scorecard_history = update_yesterday_scorecard(out_path, karne_path, today_iso, api_key)
+
+    # 3b. Eger Supabase aktifse ve hala bekleyen onceki gun tahminleri varsa (or. Pas gunu), tek istekte sonuclandir
+    sb_url_env = os.environ.get("SUPABASE_URL", "").strip()
+    sb_key_env = os.environ.get("SUPABASE_SERVICE_KEY", "").strip() or os.environ.get("SUPABASE_ANON_KEY", "").strip()
+    if sb_url_env and sb_key_env and (API_QUOTA["remaining"] is None or API_QUOTA["remaining"] > 18):
+        try:
+            yest_iso = (now_tr - timedelta(days=1)).strftime("%Y-%m-%d")
+            chk_r = requests.get(
+                sb_url_env.rstrip("/") + "/rest/v1/predictions",
+                headers={"apikey": sb_key_env, "Authorization": f"Bearer {sb_key_env}"},
+                params={"status": "eq.pending", "match_date": f"eq.{yest_iso}", "select": "id", "limit": "1"},
+                timeout=10,
+            )
+            if chk_r.status_code == 200 and len(chk_r.json() or []) > 0:
+                yest_fx = api_get("/fixtures", {"date": yest_iso, "timezone": "Europe/Istanbul"}, api_key)
+                grade_supabase_predictions(yest_fx, sb_url_env, sb_key_env)
+        except Exception as e:
+            print(f"[SUPABASE] Ek kontrol atlandi: {e}")
 
     # 4. Yakin Avrupa/Kupa fikstur yogunlugunu tespit et (en fazla 2 API istegi; dar kotada 0)
     congested_map = detect_congested_teams(now_tr, api_key)
@@ -4105,6 +4209,7 @@ def run_pipeline():
     evaluated = {}
     safe_pre = []
     uefa_raw = {}           # Tum taranan UEFA (CL/EL/ECL) maclarini Avrupa Radari icin sakla (0 ekstra kredi)
+    scanned_raw_fx = {}     # Tum taranan maclari topluluk yorumcu bulteni (all_matches) icin sakla (0 ekstra kredi)
     reject_reason_map = {}  # Elenme gerekcelerini kaydet
     market_odds_cache = {}
     min_reserve = max_fallback_odds + max_inj_precheck + 3
@@ -4122,6 +4227,7 @@ def run_pipeline():
         scanned_actual += 1
         if not pred_list:
             continue
+        scanned_raw_fx[fid] = fx
         if lid in RADAR_FEATURED_LEAGUES:
             uefa_raw[fid] = (fx, pred_list[0])
         info = evaluate_fixture_safe_angles(fx, pred_list[0], congested_map)
@@ -4259,7 +4365,7 @@ def run_pipeline():
     official_by_fid = {}
     for pick in all_picks:
         pick["analysis"] = build_rule_based_turkish_analysis(pick)
-        for k_tmp in ("home_id", "away_id", "is_tier1", "is_volatile", "ban_safe1", "injury_checked", "kickoff_ts"):
+        for k_tmp in ("home_id", "away_id", "is_tier1", "is_volatile", "ban_safe1", "injury_checked"):
             pick.pop(k_tmp, None)
         official_by_fid[pick["fixture_id"]] = pick
         u35_txt = f" | 3.5 Alt @{pick['metrics'].get('odd_under35')}" if pick["metrics"].get("odd_under35") else ""
@@ -4268,7 +4374,7 @@ def run_pipeline():
     btts_extra_for_gemini = []
     for bpick in btts_picks:
         bpick["analysis"] = build_rule_based_turkish_analysis(bpick)
-        for k_tmp in ("home_id", "away_id", "is_tier1", "is_volatile", "ban_safe1", "injury_checked", "kickoff_ts"):
+        for k_tmp in ("home_id", "away_id", "is_tier1", "is_volatile", "ban_safe1", "injury_checked"):
             bpick.pop(k_tmp, None)
         off_same = official_by_fid.get(bpick["fixture_id"])
         if not (off_same and off_same.get("pick_key") == "btts_yes"):
@@ -4330,7 +4436,6 @@ def run_pipeline():
     for r_entry in uefa_radar:
         if r_entry["fixture_id"] in official_by_fid:
             r_entry["analysis"] = official_by_fid[r_entry["fixture_id"]]["analysis"]
-        r_entry.pop("kickoff_ts", None)
         if r_entry["status"] == "radar_only":
             print(f"[RADAR  ] [{r_entry['league'][:12]:12s}] {r_entry['home']} - {r_entry['away']} ({r_entry['kickoff']}) | {r_entry['pick']} @{r_entry['odds']} ({r_entry['odds_source']}) | %{r_entry['confidence']} | Sebep: {r_entry['filter_reason']}")
 
@@ -4352,11 +4457,58 @@ def run_pipeline():
         else "Bugün sıkı KG Var kriterlerini geçen maç yok (Pas)"
     )
 
+    # 11. TOPLULUK YORUMCU BULTENI (all_matches — tum taranan maclar + canli oranlar, 0 ekstra kredi!)
+    all_matches_export = []
+    for fid, fx in scanned_raw_fx.items():
+        fx_info = fx.get("fixture") or {}
+        lg_info = fx.get("league") or {}
+        tm_info = fx.get("teams") or {}
+        h_nm = (tm_info.get("home") or {}).get("name", "Ev Sahibi")
+        a_nm = (tm_info.get("away") or {}).get("name", "Deplasman")
+        lg_nm = lg_info.get("name", "Lig")
+        ctry = lg_info.get("country", "")
+        k_iso = fx_info.get("date") or ""
+        k_ts = fx_info.get("timestamp") or 0
+        k_time = "--:--"
+        try:
+            dt_m = datetime.fromisoformat(k_iso.replace("Z", "+00:00")).astimezone(TR_TZ)
+            k_time = dt_m.strftime("%H:%M")
+            if not k_ts:
+                k_ts = int(dt_m.timestamp())
+        except Exception:
+            pass
+        if fid in market_odds_cache:
+            m_od, _ = market_odds_cache[fid]
+        else:
+            m_od = lookup_legal_odds_for_match(h_nm, a_nm, k_ts, legal_bulten)
+        keep_keys = (
+            "ms1", "msx", "ms2", "dc1x", "dcx2",
+            "over15", "over25", "under25", "under35",
+            "btts_yes", "btts_no",
+            "ms1_over15", "ms2_over15", "ms1_over25", "ms2_over25",
+            "ms1_under35", "ms2_under35", "ms1_under45", "ms2_under45",
+        )
+        clean_od = {k: m_od[k] for k in keep_keys if isinstance(m_od, dict) and k in m_od}
+        all_matches_export.append({
+            "fixture_id": fid,
+            "league_id": lg_info.get("id"),
+            "league": f"{lg_nm}" + (f" ({ctry})" if ctry and ctry != "World" else ""),
+            "kickoff": k_time,
+            "kickoff_ts": k_ts,
+            "home": h_nm,
+            "away": a_nm,
+            "odds": clean_od,
+        })
+    all_matches_export.sort(key=lambda x: (x.get("kickoff_ts") or 0, x.get("fixture_id") or 0))
+
+    # Ayrica resmi kuponlar & KG4 & Radar icinde kickoff_ts'yi koru (frontend saat kilidi icin)
+    # Not: gecici silme dongusunde kickoff_ts silinmisti, all_matches uzerinden tamamlanir.
+
     output = {
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam + KG4 Motor v8.18 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam + KG4 Motor v8.19 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
@@ -4382,6 +4534,7 @@ def run_pipeline():
         },
         "btts_picks": btts_picks,
         "uefa_radar": uefa_radar,
+        "all_matches": all_matches_export,
         "picks": all_picks,
     }
 
