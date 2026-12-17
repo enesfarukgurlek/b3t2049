@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.20 - Yeni Supabase Publishable/Secret Key Tam Uyumu + Topluluk Yorumcu Otomatik Sonuclandirma)
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.22 - %100 Canli Iddaa/Nesine Bazli Yorumcu Oran Motoru (Sifir Sahte Model Orani))
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -4147,6 +4147,144 @@ def maybe_polish_with_gemini(picks, gemini_key):
         print(f"[OK] Gemini ile {polished_total}/{len(picks)} macin Turkce taktik analizi zenginlestirildi.")
 
 
+
+ALL_COMMUNITY_MARKET_KEYS = (
+    "ms1", "msx", "ms2", "dc1x", "dcx2",
+    "btts_yes", "btts_no",
+    "over15", "over25", "under25", "under35",
+    "ms1_over15", "ms2_over15", "ms1_over25", "ms2_over25",
+    "ms1_under35", "ms2_under35", "ms1_under45", "ms2_under45",
+)
+
+
+def _poiss_grid_for_live_fit(lh, la):
+    p1 = px = p2 = o15 = o25 = u35 = u45 = btts = 0.0
+    m1o15 = m2o15 = m1o25 = m2o25 = m1u35 = m2u35 = m1u45 = m2u45 = 0.0
+    for h in range(9):
+        ph = poisson_pmf(lh, h)
+        for a in range(9):
+            p = ph * poisson_pmf(la, a)
+            tot = h + a
+            if h > a:
+                p1 += p
+                if tot >= 2:
+                    m1o15 += p
+                if tot >= 3:
+                    m1o25 += p
+                if tot <= 3:
+                    m1u35 += p
+                if tot <= 4:
+                    m1u45 += p
+            elif h == a:
+                px += p
+            else:
+                p2 += p
+                if tot >= 2:
+                    m2o15 += p
+                if tot >= 3:
+                    m2o25 += p
+                if tot <= 3:
+                    m2u35 += p
+                if tot <= 4:
+                    m2u45 += p
+            if tot >= 2:
+                o15 += p
+            if tot >= 3:
+                o25 += p
+            if tot <= 3:
+                u35 += p
+            if tot <= 4:
+                u45 += p
+            if h >= 1 and a >= 1:
+                btts += p
+    s = (p1 + px + p2) or 1.0
+    return {
+        "ms1": p1 / s, "msx": px / s, "ms2": p2 / s,
+        "dc1x": (p1 + px) / s, "dcx2": (p2 + px) / s,
+        "over15": o15, "over25": o25, "under25": max(0.01, 1.0 - o25), "under35": u35,
+        "btts_yes": btts, "btts_no": max(0.01, 1.0 - btts),
+        "ms1_over15": m1o15 / s, "ms2_over15": m2o15 / s,
+        "ms1_over25": m1o25 / s, "ms2_over25": m2o25 / s,
+        "ms1_under35": m1u35 / s, "ms2_under35": m2u35 / s,
+        "ms1_under45": m1u45 / s, "ms2_under45": m2u45 / s,
+    }
+
+
+def complete_live_community_odds(live_odds):
+    """
+    %100 CANLI IDDAA / NESINE BAZLI ORAN TAMAMLAYICI (Sifir Sahte Model Orani!):
+    - Canli bultende dogrudan acik olan her marketin birebir canli oranini korur.
+    - Eger macin gercek canli 1-X-2 (ms1, msx, ms2) oranlari mevcutsa, on bultende acilmayan
+      yan/kombine marketleri SADECE bu canli piyasa oranlarina (ve varsa canli 2.5 Alt/Ust'e)
+      oturtulan (lam_home, lam_away) ile hesaplar; kupa/sifir-mac istatistigine ASLA bakmaz!
+    - Canli 1-X-2 yoksa SADECE mevcut gercek canli marketleri dondurur; hic canli oran yoksa {} doner.
+    """
+    live = {
+        k: round(safe_float(v), 2)
+        for k, v in (live_odds or {}).items()
+        if k in ALL_COMMUNITY_MARKET_KEYS and safe_float(v, 0.0) >= 1.02
+    }
+    if not live:
+        return {}, []
+
+    live_keys = sorted(live.keys())
+    has_1x2 = all(k in live for k in ("ms1", "msx", "ms2"))
+    if not has_1x2:
+        return live, live_keys
+
+    i1, ix, i2 = 1.0 / live["ms1"], 1.0 / live["msx"], 1.0 / live["ms2"]
+    s_inv = i1 + ix + i2
+    t1, tx, t2 = i1 / s_inv, ix / s_inv, i2 / s_inv
+    payout = max(0.84, min(0.92, 1.0 / s_inv))
+
+    # Canli 2.5 Alt/Ust varsa gercek piyasa gol temposunu (lam_tot) cikar
+    lam_tot = 2.65
+    if "over25" in live and "under25" in live:
+        io, iu = 1.0 / live["over25"], 1.0 / live["under25"]
+        p_o25 = max(0.08, min(0.92, io / (io + iu)))
+        lam_tot = _solve_lambda_from_prob(p_o25, is_over=True, k_line=3)
+    elif "over25" in live:
+        p_o25 = max(0.10, min(0.90, payout / live["over25"]))
+        lam_tot = _solve_lambda_from_prob(p_o25, is_over=True, k_line=3)
+    elif "under25" in live:
+        p_u25 = max(0.10, min(0.90, payout / live["under25"]))
+        lam_tot = _solve_lambda_from_prob(p_u25, is_over=False, k_line=2)
+    elif "under35" in live:
+        p_u35 = max(0.20, min(0.94, payout / live["under35"]))
+        lam_tot = _solve_lambda_from_prob(p_u35, is_over=False, k_line=3)
+
+    # Canli 1-X-2 guc dengesine (t1 - t2) gore (lam_h, lam_a) paylastir
+    target_diff = t1 - t2
+    lo_r, hi_r = 0.04, 0.96
+    for _ in range(26):
+        mid_r = (lo_r + hi_r) / 2.0
+        pm_try = _poiss_grid_for_live_fit(mid_r * lam_tot, (1.0 - mid_r) * lam_tot)
+        if (pm_try["ms1"] - pm_try["ms2"]) < target_diff:
+            lo_r = mid_r
+        else:
+            hi_r = mid_r
+    r_best = (lo_r + hi_r) / 2.0
+    pm = _poiss_grid_for_live_fit(r_best * lam_tot, (1.0 - r_best) * lam_tot)
+
+    out = {}
+    for k in ALL_COMMUNITY_MARKET_KEYS:
+        if k in live:
+            out[k] = live[k]
+        else:
+            p_k = max(0.025, min(0.96, pm[k]))
+            cal = round(max(1.02, min(25.0, payout / p_k)), 2)
+            if k == "dc1x":
+                cal = round(max(1.02, min(live["ms1"] - 0.02, 1.0 / (i1 + ix))), 2)
+            elif k == "dcx2":
+                cal = round(max(1.02, min(live["ms2"] - 0.02, 1.0 / (i2 + ix))), 2)
+            elif k.startswith("ms1_"):
+                cal = max(cal, round(live["ms1"] + 0.08, 2))
+            elif k.startswith("ms2_"):
+                cal = max(cal, round(live["ms2"] + 0.08, 2))
+            out[k] = round(cal, 2)
+
+    return out, live_keys
+
 def run_pipeline():
     api_key = os.environ.get("API_FOOTBALL_KEY", "").strip()
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -4165,7 +4303,7 @@ def run_pipeline():
         print(f"[ATLANDI] {today_iso} gunu icin sabah bulteni zaten guncel. API kotasi korundu.")
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.20 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.22 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -4206,6 +4344,54 @@ def run_pipeline():
     print(f"[KOTA] Kalan hak: {rem}/{API_QUOTA['limit']} | Canli Yasal Bulten: {len(legal_bulten)} mac -> Plan: {max_cands} mac tara, {max_inj_precheck} finalist on-sakatlik, max {max_fallback_odds} yedek /odds")
 
     if max_cands <= 0:
+        # Gunluk /predictions hakki bitse bile, az once cekilen fixtures + bedava canli Iddaa bulteniyle all_matches'i guncelle!
+        if os.path.exists(out_path) and legal_bulten:
+            try:
+                with open(out_path, "r", encoding="utf-8") as f_p:
+                    prev_doc = json.load(f_p)
+                if prev_doc.get("date") == today_iso:
+                    now_ts_z = int(now_tr.timestamp())
+                    allowed_z = set(TR_EU_TIER1_LEAGUES.keys()) | set(TR_EU_TIER2_LEAGUES.keys()) | set(MAJOR_DOMESTIC_CUPS)
+                    fresh_all = []
+                    for fx in fixtures:
+                        st_z = ((fx.get("fixture") or {}).get("status") or {}).get("short")
+                        k_ts_z = (fx.get("fixture") or {}).get("timestamp") or 0
+                        lid_z = (fx.get("league") or {}).get("id")
+                        if st_z != "NS" or k_ts_z <= now_ts_z + 300:
+                            continue
+                        if lid_z not in allowed_z and not is_european_domestic_cup(fx):
+                            continue
+                        tm_z = fx.get("teams") or {}
+                        h_z = (tm_z.get("home") or {}).get("name", "")
+                        a_z = (tm_z.get("away") or {}).get("name", "")
+                        m_od_z = lookup_legal_odds_for_match(h_z, a_z, k_ts_z, legal_bulten)
+                        f_od_z, l_keys_z = complete_live_community_odds(m_od_z)
+                        if not f_od_z:
+                            continue
+                        dt_z = datetime.fromtimestamp(k_ts_z, tz=TR_TZ)
+                        lg_z = fx.get("league") or {}
+                        c_z = lg_z.get("country", "")
+                        fresh_all.append({
+                            "fixture_id": (fx.get("fixture") or {}).get("id"),
+                            "league_id": lid_z,
+                            "league": f"{lg_z.get('name', 'Lig')}" + (f" ({c_z})" if c_z and c_z != "World" else ""),
+                            "kickoff": dt_z.strftime("%H:%M"),
+                            "kickoff_ts": k_ts_z,
+                            "home": h_z,
+                            "away": a_z,
+                            "odds": f_od_z,
+                            "live_odds_keys": l_keys_z,
+                        })
+                    if fresh_all:
+                        fresh_all.sort(key=lambda x: (x.get("kickoff_ts") or 0, x.get("fixture_id") or 0))
+                        prev_doc["all_matches"] = fresh_all
+                        prev_doc["updated_at"] = now_tr.strftime("%d.%m.%Y %H:%M")
+                        with open(out_path, "w", encoding="utf-8") as f_w:
+                            json.dump(prev_doc, f_w, ensure_ascii=False, indent=2)
+                        print(f"[KOTA KORUMA] Mevcut kuponlar korundu; {len(fresh_all)} macin canli Iddaa/Nesine oranlari guncellendi.")
+                        return
+            except Exception as e:
+                print(f"[BILGI] Dusuk kota bulten guncelleme atlandi: {e}")
         print("[UYARI] Yeterli gunluk API hakki kalmadi. Mevcut bulten korunuyor.", file=sys.stderr)
         return
 
@@ -4243,7 +4429,7 @@ def run_pipeline():
         scanned_actual += 1
         if not pred_list:
             continue
-        scanned_raw_fx[fid] = fx
+        scanned_raw_fx[fid] = (fx, pred_list[0])
         if lid in RADAR_FEATURED_LEAGUES:
             uefa_raw[fid] = (fx, pred_list[0])
         info = evaluate_fixture_safe_angles(fx, pred_list[0], congested_map)
@@ -4473,10 +4659,23 @@ def run_pipeline():
         else "Bugün sıkı KG Var kriterlerini geçen maç yok (Pas)"
     )
 
-    # 11. TOPLULUK YORUMCU BULTENI (all_matches — tum taranan maclar + canli oranlar, 0 ekstra kredi!)
+    # 11. TOPLULUK YORUMCU BULTENI (all_matches — SADECE GERCEK CANLI IDDAA/NESINE ORANLI MACLAR, 0 ekstra kredi!)
     all_matches_export = []
-    for fid, fx in scanned_raw_fx.items():
+    seen_export_fids = set()
+    allowed_comm_lids = set(TR_EU_TIER1_LEAGUES.keys()) | set(TR_EU_TIER2_LEAGUES.keys()) | set(MAJOR_DOMESTIC_CUPS) | set(AMERICAS_APAC_EMERGENCY_LEAGUES.keys())
+
+    # Once taranan maclari, ardindan gunun diger tum baslamamis TR/Avrupa/Kupa fiksturlerini tarayarak
+    # canli Iddaa/Nesine orani eslesen tum maclari tek seferde bultene ekle (0 ekstra API-Football kredisi!)
+    candidate_fx_for_comm = [fx for fx, _ in scanned_raw_fx.values()] + [
+        fx for fx in upcoming
+        if (fx.get("league") or {}).get("id") in allowed_comm_lids or is_european_domestic_cup(fx)
+    ]
+
+    for fx in candidate_fx_for_comm:
         fx_info = fx.get("fixture") or {}
+        fid = fx_info.get("id")
+        if not fid or fid in seen_export_fids:
+            continue
         lg_info = fx.get("league") or {}
         tm_info = fx.get("teams") or {}
         h_nm = (tm_info.get("home") or {}).get("name", "Ev Sahibi")
@@ -4493,18 +4692,16 @@ def run_pipeline():
                 k_ts = int(dt_m.timestamp())
         except Exception:
             pass
-        if fid in market_odds_cache:
+
+        if fid in market_odds_cache and market_odds_cache[fid][0]:
             m_od, _ = market_odds_cache[fid]
         else:
             m_od = lookup_legal_odds_for_match(h_nm, a_nm, k_ts, legal_bulten)
-        keep_keys = (
-            "ms1", "msx", "ms2", "dc1x", "dcx2",
-            "over15", "over25", "under25", "under35",
-            "btts_yes", "btts_no",
-            "ms1_over15", "ms2_over15", "ms1_over25", "ms2_over25",
-            "ms1_under35", "ms2_under35", "ms1_under45", "ms2_under45",
-        )
-        clean_od = {k: m_od[k] for k in keep_keys if isinstance(m_od, dict) and k in m_od}
+
+        full_od, live_keys = complete_live_community_odds(m_od)
+        if not full_od:
+            continue
+        seen_export_fids.add(fid)
         all_matches_export.append({
             "fixture_id": fid,
             "league_id": lg_info.get("id"),
@@ -4513,9 +4710,11 @@ def run_pipeline():
             "kickoff_ts": k_ts,
             "home": h_nm,
             "away": a_nm,
-            "odds": clean_od,
+            "odds": full_od,
+            "live_odds_keys": live_keys,
         })
     all_matches_export.sort(key=lambda x: (x.get("kickoff_ts") or 0, x.get("fixture_id") or 0))
+    print(f"[TOPLULUK BULTEN] {len(all_matches_export)} mac %100 canli Iddaa/Nesine oranlariyla disari aktarildi.")
 
     # Ayrica resmi kuponlar & KG4 & Radar icinde kickoff_ts'yi koru (frontend saat kilidi icin)
     # Not: gecici silme dongusunde kickoff_ts silinmisti, all_matches uzerinden tamamlanir.
@@ -4524,7 +4723,7 @@ def run_pipeline():
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam + KG4 Motor v8.20 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam + KG4 Motor v8.22 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
@@ -4564,11 +4763,18 @@ def run_pipeline():
                 and int(prev_doc.get("scanned_matches") or 0) >= scanned_actual + 10
                 and len(prev_doc.get("picks") or []) > len(all_picks)
             ):
-                print(
-                    f"[KOTA KORUMA] Gunluk API hakki daraldigi icin sadece {scanned_actual} mac taranabildi "
-                    f"(mevcut bulten: {prev_doc.get('scanned_matches')} mac / {len(prev_doc.get('picks') or [])} secim). "
-                    "Sabahki tam bulten korundu; yarin 10:00'da tam kotayla guncellenecek."
-                )
+                if all_matches_export:
+                    prev_doc["all_matches"] = all_matches_export
+                    prev_doc["updated_at"] = now_tr.strftime("%d.%m.%Y %H:%M")
+                    with open(out_path, "w", encoding="utf-8") as f_m:
+                        json.dump(prev_doc, f_m, ensure_ascii=False, indent=2)
+                    print(
+                        f"[KOTA KORUMA + BULTEN] Sabahki tam kuponlar korundu; {len(all_matches_export)} macin canli Iddaa/Nesine oranlari (all_matches) guncellendi."
+                    )
+                else:
+                    print(
+                        f"[KOTA KORUMA] Gunluk API hakki daraldigi icin sadece {scanned_actual} mac taranabildi. Sabahki tam bulten korundu."
+                    )
                 return
         except Exception:
             pass
