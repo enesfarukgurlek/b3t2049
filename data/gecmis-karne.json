@@ -1793,5 +1793,183 @@
         "won": true
       }
     ]
+  },
+  {
+    "date": "2026-12-16",
+    "mode": "dual_safe",
+    "safe_won": 1,
+    "safe_total": 1,
+    "value_won": 0,
+    "value_total": 0,
+    "btts_won": 0,
+    "btts_total": 0,
+    "radar_won": 9,
+    "radar_total": 14,
+    "matches": [
+      {
+        "match": "Liverpool - Bournemouth",
+        "league": "League Cup (England)",
+        "pick": "2.5 Üst",
+        "odds": 1.43,
+        "score": "4-2",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Vianense - Mafra",
+        "league": "Taça de Portugal (Portugal)",
+        "pick": "KG Var",
+        "odds": 1.55,
+        "score": "0-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Takımlardan biri son 5 maçta çok az gol yiyor (< 0.75)",
+        "won": false
+      },
+      {
+        "match": "GVVV Veenendaal - Feyenoord",
+        "league": "KNVB Beker (Netherlands)",
+        "pick": "1.5 Üst",
+        "odds": 1.32,
+        "score": "0-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1.5 Üst: Model ihtimali %65 (< %69 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Castellón - Albacete",
+        "league": "Copa del Rey (Spain)",
+        "pick": "2.5 Üst",
+        "odds": 1.44,
+        "score": "3-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Üst: Uzlaşma olasılığı %61 (< %62 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Girona - Alaves",
+        "league": "Copa del Rey (Spain)",
+        "pick": "KG Var",
+        "odds": 1.47,
+        "score": "0-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Takımlardan biri son 5 maçta çok az gol yiyor (< 0.75)",
+        "won": false
+      },
+      {
+        "match": "Maritimo - Lusitânia Lourosa",
+        "league": "Taça de Portugal (Portugal)",
+        "pick": "2.5 Alt",
+        "odds": 1.63,
+        "score": "4-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Alt: Son 5 maç / H2H gol patlama riski var",
+        "won": false
+      },
+      {
+        "match": "Reddis - Real Sociedad",
+        "league": "Copa del Rey (Spain)",
+        "pick": "3.5 Alt",
+        "odds": 1.03,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Yasal ön bültende oranı bulunamadı",
+        "won": true
+      },
+      {
+        "match": "Hoek - AZ Alkmaar",
+        "league": "KNVB Beker (Netherlands)",
+        "pick": "2.5 Üst",
+        "odds": 1.43,
+        "score": "1-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Üst: Yasal ön bültende oranı bulunamadı",
+        "won": true
+      },
+      {
+        "match": "Crystal Palace - Sunderland",
+        "league": "League Cup (England)",
+        "pick": "1.5 Üst",
+        "odds": 1.2,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1.5 Üst: İki takım da çok sık gol yemeden bitiriyor (≥ %45)",
+        "won": false
+      },
+      {
+        "match": "Napoli - Fiorentina",
+        "league": "Coppa Italia (Italy)",
+        "pick": "3.5 Alt",
+        "odds": 1.38,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Son 5 maç gol temposu patlama sınırının üstünde (> 3.35)",
+        "won": true
+      },
+      {
+        "match": "PSV Eindhoven - Vitesse",
+        "league": "KNVB Beker (Netherlands)",
+        "pick": "3.5 Alt",
+        "odds": 1.03,
+        "score": "3-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Canlı İddaa/piyasa oranı eşleşmedi",
+        "won": true
+      },
+      {
+        "match": "Arosa - Atletico Madrid",
+        "league": "Copa del Rey (Spain)",
+        "pick": "3.5 Alt",
+        "odds": 1.03,
+        "score": "0-5",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Yasal ön bültende oranı bulunamadı",
+        "won": false
+      },
+      {
+        "match": "Mirandes - Deportivo La Coruna",
+        "league": "Copa del Rey (Spain)",
+        "pick": "2.5 Üst",
+        "odds": 1.46,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Üst: Model–Piyasa sapması %27 (> %10 kilidi)",
+        "won": true
+      },
+      {
+        "match": "Rayo Majadahonda - Osasuna",
+        "league": "Copa del Rey (Spain)",
+        "pick": "2.5 Üst",
+        "odds": 1.53,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Üst: Model ihtimali %56 (< %60 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Sant Andreu - Valencia",
+        "league": "Copa del Rey (Spain)",
+        "pick": "KG Var",
+        "odds": 1.55,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Takımlardan biri son 5 maçta çok az gol yiyor (< 0.75)",
+        "won": true
+      }
+    ]
   }
 ]
