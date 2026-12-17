@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.22 - %100 Canli Iddaa/Nesine Bazli Yorumcu Oran Motoru (Sifir Sahte Model Orani))
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.23 - Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -437,20 +437,139 @@ _TR_MAP = str.maketrans({
 })
 _NOISE_WORDS = {
     # Standart kulup ekleri
-    "fc", "fk", "sk", "sc", "ac", "cf", "cd", "ud", "rc", "sv", "tsv", "vfb",
-    "as", "ss", "us", "afc", "bk", "if", "ik", "club", "clube", "sport",
-    "spor", "futbol", "football", "calcio", "de", "del", "la", "el", "los", "las",
+    "fc", "fk", "sk", "sc", "ac", "cf", "cd", "ud", "sd", "rc", "rcd", "sv", "tsv", "vfb",
+    "vfl", "fsv", "bsc", "as", "ss", "us", "afc", "bk", "if", "ik", "nk", "sl", "gd", "ad",
+    "ca", "cp", "ec", "se", "cr", "cs", "club", "clube", "sport", "spor", "futbol", "football",
+    "calcio", "de", "del", "la", "le", "les", "los", "las", "der", "den", "van", "von",
     # Turkiye ligleri yaygin sponsor on/son ekleri (canli Iddaa eslesmesini bozmamasi icin)
     "misirlicomtr", "misirli", "com", "tr", "arti", "deger", "atakas", "tumosan",
     "bellona", "rams", "net", "global", "ikas", "sipay", "onvo", "corendon",
     "caykur", "reeder", "solwie", "ahlatci", "siltas", "yapi", "alagoz", "holding",
     "central", "hospital", "geosis", "sms", "grup", "bitexen", "yukatel", "vavacars",
     "mondihome", "emre", "gokdemir", "fitmens", "gomlek", "tredy", "belediyespor",
-    "belediye", "buyuksehir", "esenler", "pendik", "ugur", "okullari", "kizilkaya",
-    "tarim", "imaj", "altyapi", "erok", "manisa", "bolu", "bandirma",
+    "belediye", "buyuksehir", "ugur", "okullari", "kizilkaya", "tarim", "imaj", "altyapi",
 }
-# Not: sehir/semt isimleri (esenler, pendik, manisa, bolu, bandirma) takim adi olabilecegi icin cikarildi
-_NOISE_WORDS -= {"esenler", "pendik", "manisa", "bolu", "bandirma", "erok"}
+
+# Birden cok kulupte ortak bulunan jenerik on/son ekler:
+# Tek basina "Real", "United", "City", "Dinamo", "Atletico", "Sporting", "Inter" eslesmesi ASLA iki farkli kulubu eslestiremez!
+_SHARED_CLUB_MODIFIERS = {
+    "real", "atletico", "atletic", "athletic", "sporting", "deportivo", "racing", "union",
+    "united", "city", "town", "county", "rovers", "wanderers", "albion", "wednesday",
+    "villa", "forest", "palace", "thistle", "dinamo", "dynamo", "spartak", "lokomotiv",
+    "torpedo", "slavia", "sparta", "olympique", "olympiacos", "olympiakos", "olympic",
+    "stade", "inter", "internazionale", "nacional", "independiente", "estudiantes",
+    "saint", "san", "santa", "sao", "santo", "new", "north", "south", "east", "west",
+    "royal", "standard", "borussia", "eintracht", "fortuna", "viktoria", "victoria",
+    "rapid", "austria", "red", "star", "young", "boys", "hapoel", "maccabi", "beitar",
+    "al", "el", "heart", "midlothian",
+}
+
+_CRITICAL_DISAMBIGUATORS = {
+    "united", "city", "rovers", "inter", "atletico", "real", "wednesday", "wanderers", "albion", "sporting",
+}
+
+_TEAM_ALIASES = {
+    "psg": "paris saint germain",
+    "paris sg": "paris saint germain",
+    "man utd": "manchester united",
+    "man united": "manchester united",
+    "man city": "manchester city",
+    "spurs": "tottenham hotspur",
+    "tottenham": "tottenham hotspur",
+    "wolves": "wolverhampton wanderers",
+    "wolverhampton": "wolverhampton wanderers",
+    "qpr": "queens park rangers",
+    "nottm forest": "nottingham forest",
+    "brighton hove albion": "brighton",
+    "brighton and hove albion": "brighton",
+    "west bromwich albion": "west brom",
+    "west ham united": "west ham",
+    "newcastle united": "newcastle",
+    "leeds united": "leeds",
+    "leicester city": "leicester",
+    "norwich city": "norwich",
+    "ipswich town": "ipswich",
+    "luton town": "luton",
+    "hull city": "hull",
+    "stoke city": "stoke",
+    "swansea city": "swansea",
+    "cardiff city": "cardiff",
+    "coventry city": "coventry",
+    "birmingham city": "birmingham",
+    "blackburn rovers": "blackburn",
+    "bolton wanderers": "bolton",
+    "athletic club": "athletic bilbao",
+    "ath bilbao": "athletic bilbao",
+    "atl madrid": "atletico madrid",
+    "atletico de madrid": "atletico madrid",
+    "bayern munchen": "bayern munich",
+    "bayern munih": "bayern munich",
+    "fc bayern": "bayern munich",
+    "koln": "cologne",
+    "fc koln": "cologne",
+    "nurnberg": "nuremberg",
+    "mgladbach": "borussia monchengladbach",
+    "monchengladbach": "borussia monchengladbach",
+    "gladbach": "borussia monchengladbach",
+    "rb leipzig": "leipzig",
+    "bayer leverkusen": "leverkusen",
+    "st etienne": "saint etienne",
+    "st pauli": "saint pauli",
+    "kopenhag": "copenhagen",
+    "kobenhavn": "copenhagen",
+    "fc copenhagen": "copenhagen",
+    "kizilyildiz": "crvena zvezda",
+    "red star belgrade": "crvena zvezda",
+    "red star belgrad": "crvena zvezda",
+    "olympiakos": "olympiacos",
+    "olympiacos piraeus": "olympiacos",
+    "olympiakos piraeus": "olympiacos",
+    "inter milan": "inter",
+    "inter milano": "inter",
+    "internazionale": "inter",
+    "ac milan": "milan",
+    "as roma": "roma",
+    "ss lazio": "lazio",
+    "sporting lisbon": "sporting cp",
+    "sporting lizbon": "sporting cp",
+    "sporting portugal": "sporting cp",
+    "glasgow rangers": "rangers",
+    "hearts": "heart of midlothian",
+    "heart midlothian": "heart of midlothian",
+    "alkmaar": "az alkmaar",
+    "psv eindhoven": "psv",
+    "bodoglimt": "bodo glimt",
+    "dynamo kyiv": "dinamo kiev",
+    "dynamo kiev": "dinamo kiev",
+    "dinamo kyiv": "dinamo kiev",
+    "shaktar donetsk": "shakhtar donetsk",
+    "istanbul basaksehir": "basaksehir",
+    "fatih karagumruk": "karagumruk",
+    "caykur rizespor": "rizespor",
+    "gaziantep fk": "gaziantep",
+    "bodrumspor": "bodrum",
+    "bodrum fk": "bodrum",
+}
+
+_TOKEN_EXPANSIONS = {
+    "utd": "united",
+    "st": "saint",
+    "ath": "athletic",
+    "atl": "atletico",
+    "dep": "deportivo",
+    "sp": "sporting",
+    "munih": "munich",
+    "munchen": "munich",
+    "beograd": "belgrad",
+    "belgrade": "belgrad",
+    "kyiv": "kiev",
+    "lizbon": "lisbon",
+    "kopenhag": "copenhagen",
+    "kobenhavn": "copenhagen",
+    "olympiakos": "olympiacos",
+    "dynamo": "dinamo",
+    "atletic": "athletic",
+}
 
 
 def normalize_team_name(name):
@@ -459,12 +578,17 @@ def normalize_team_name(name):
     s = str(name).translate(_TR_MAP)
     s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode("ascii").lower()
     s = re.sub(r"[^a-z0-9\s]", " ", s)
-    # "van spor" -> "vanspor" gibi birlesik yazim farklarini azalt
-    s = s.replace("beograd", "belgrad")
-    tokens = [t for t in s.split() if t and t not in _NOISE_WORDS]
+    s = " ".join(s.split())
+    if s in _TEAM_ALIASES:
+        s = _TEAM_ALIASES[s]
+    raw_tokens = [_TOKEN_EXPANSIONS.get(t, t) for t in s.split()]
+    tokens = [t for t in raw_tokens if t and t not in _NOISE_WORDS]
     if not tokens:
-        tokens = s.split()
-    return " ".join(tokens)
+        tokens = raw_tokens
+    joined = " ".join(tokens)
+    if joined in _TEAM_ALIASES:
+        joined = _TEAM_ALIASES[joined]
+    return joined
 
 _RESERVE_NAMED_PATTERNS = (
     "castilla",
@@ -509,6 +633,17 @@ def is_reserve_match(home_name, away_name):
 
 
 def team_similarity(name_a, name_b):
+    """
+    v8.23 Siki Takim Benzerligi:
+    - Rezerv/B takimi as takimla asla eslestirmez (Real Madrid != Real Madrid Castilla).
+    - Ortak jenerik ekler (Real, United, City, Atletico, Dinamo, Inter, Sporting) tek basina
+      eslesme saglayamaz (Real Avila != Real Murcia, Real Madrid != Real Betis).
+    - Ayni sehirdeki rakip kuluplerin celisen ekleri (Real vs Atletico, United vs City) 0.0 doner.
+    """
+    if not name_a or not name_b:
+        return 0.0
+    if is_reserve_team(name_a) != is_reserve_team(name_b):
+        return 0.0
     na = normalize_team_name(name_a)
     nb = normalize_team_name(name_b)
     if not na or not nb:
@@ -519,20 +654,49 @@ def team_similarity(name_a, name_b):
     cb = nb.replace(" ", "")
     if ca == cb:
         return 0.98
-    # Sponsor kalintisi olsa bile cekirdek takim adi digerinin icinde geciyorsa yuksek eslesme ver
-    if min(len(ca), len(cb)) >= 5 and (ca in cb or cb in ca):
-        return 0.90
-    if na in nb or nb in na:
-        return 0.88
-    ta = set(na.split())
-    tb = set(nb.split())
-    if ta and tb:
-        if (ta.issubset(tb) or tb.issubset(ta)) and min(len(ca), len(cb)) >= 4:
-            return 0.88
-        overlap = len(ta & tb) / max(len(ta), len(tb))
-        if overlap >= 0.5:
-            return max(0.76, overlap)
-    return max(SequenceMatcher(None, na, nb).ratio(), SequenceMatcher(None, ca, cb).ratio())
+
+    toks_a = na.split()
+    toks_b = nb.split()
+    mod_a = {t for t in toks_a if t in _SHARED_CLUB_MODIFIERS}
+    mod_b = {t for t in toks_b if t in _SHARED_CLUB_MODIFIERS}
+    dist_a = [t for t in toks_a if t not in _SHARED_CLUB_MODIFIERS]
+    dist_b = [t for t in toks_b if t not in _SHARED_CLUB_MODIFIERS]
+
+    # Kilit 1: Ayni sehirde celisen kulup ekleri (Real Madrid vs Atletico Madrid, Man United vs Man City)
+    if mod_a and mod_b and mod_a.isdisjoint(mod_b):
+        return 0.0
+
+    # Kilit 2: Bir tarafta ayirt edici kelime varken digerinde hic yoksa (Inter vs Inter Miami, Sporting vs Sporting Gijon)
+    if bool(dist_a) != bool(dist_b):
+        return 0.25
+
+    if not dist_a and not dist_b:
+        return round(SequenceMatcher(None, na, nb).ratio(), 3)
+
+    def _tok_sim(x, y):
+        if x == y:
+            return 1.0
+        if min(len(x), len(y)) >= 5 and (x in y or y in x):
+            return 0.90
+        return SequenceMatcher(None, x, y).ratio()
+
+    scores_a = [max(_tok_sim(a, b) for b in dist_b) for a in dist_a]
+    scores_b = [max(_tok_sim(b, a) for a in dist_a) for b in dist_b]
+    best_dist = max(max(scores_a), max(scores_b))
+    avg_dist = (sum(scores_a) / len(scores_a) + sum(scores_b) / len(scores_b)) / 2.0
+
+    # Kilit 3: Ayirt edici cekirdek kelimeler gercekten benzesmiyorsa (avila vs murcia, madrid vs betis) kesin reddet!
+    if best_dist < 0.78:
+        return round(min(0.45, avg_dist), 3)
+
+    mod_pen = 0.0
+    if bool(mod_a) != bool(mod_b):
+        extra_mods = (mod_a ^ mod_b)
+        mod_pen = 0.28 if (extra_mods & _CRITICAL_DISAMBIGUATORS) else 0.05
+
+    full_seq = SequenceMatcher(None, na, nb).ratio()
+    combined = (0.65 * avg_dist) + (0.20 * best_dist) + (0.15 * full_seq) - mod_pen
+    return round(max(0.0, min(1.0, combined)), 3)
 
 
 _NON_FT_OU_KEYWORDS = (
@@ -709,12 +873,24 @@ def _parse_iddaa_events(events):
 
             is_no_sov = sov in ("", "0", "0.0", "0.00", "null", "none")
 
-            if mt == 1 and is_no_sov and len(ordered_odds) == 3 and "ms1" not in odds and not any(kw in mname for kw in _NON_FT_OU_KEYWORDS):
-                o1 = by_name.get("1") or by_no.get("1") or ordered_odds[0][1]
-                ox = by_name.get("0") or by_name.get("x") or by_no.get("2") or ordered_odds[1][1]
-                o2 = by_name.get("2") or by_no.get("3") or ordered_odds[2][1]
+            if mt == 1 and is_no_sov and (mst in (None, 1, "1", 0, "0")) and "1x2" not in exact_keys and not any(kw in mname for kw in _NON_FT_OU_KEYWORDS):
+                # Kismi/kapali 1-X-2 korumasi (or. Real Avila 17.60 / X 12.50 / 2 kapali '-'):
+                # Sadece gercekten acik olan secenekleri yaz; kapali tarafi asla baska mactan doldurma!
+                o1 = by_name.get("1") or by_no.get("1")
+                ox = by_name.get("0") or by_name.get("x") or by_no.get("2")
+                o2 = by_name.get("2") or by_no.get("3")
                 if o1 and ox and o2:
                     odds["ms1"], odds["msx"], odds["ms2"] = round(o1, 2), round(ox, 2), round(o2, 2)
+                    exact_keys.add("1x2")
+                elif len(ordered_odds) >= 1 and (o1 or ox or o2):
+                    if o1:
+                        odds["ms1"] = round(o1, 2)
+                    if ox:
+                        odds["msx"] = round(ox, 2)
+                    if o2:
+                        odds["ms2"] = round(o2, 2)
+                    exact_keys.add("1x2")
+                    exact_keys.add("1x2_partial")
             elif (
                 is_no_sov
                 and len(ordered_odds) == 3
@@ -831,6 +1007,19 @@ def _parse_iddaa_events(events):
     return parsed
 
 
+def _parse_nesine_ts(ev):
+    d_str = str(ev.get("D") or ev.get("ED") or "").strip()
+    t_str = str(ev.get("T") or ev.get("ET") or "").strip()
+    if d_str and t_str and "." in d_str and ":" in t_str:
+        try:
+            dd, mm, yyyy = [int(x) for x in d_str.split(".")[:3]]
+            hh, mn = [int(x) for x in t_str.split(":")[:2]]
+            return int(datetime(yyyy, mm, dd, hh, mn, tzinfo=TR_TZ).timestamp())
+        except Exception:
+            pass
+    return 0
+
+
 def _parse_nesine_events(sg_obj):
     parsed = []
     if not isinstance(sg_obj, dict):
@@ -845,6 +1034,7 @@ def _parse_nesine_events(sg_obj):
         an = ev.get("AN") or ""
         if not hn or not an:
             continue
+        ev_ts = _parse_nesine_ts(ev)
 
         ma = ev.get("MA") or []
         odds = {}
@@ -854,13 +1044,37 @@ def _parse_nesine_events(sg_obj):
                 continue
             mtid = m.get("MTID")
             oca = m.get("OCA") or []
+            if not oca:
+                continue
+
+            # Nesine'de YALNIZCA kesin tam mac sonu MTID kodlarini kabul et (IY / Takim alt-ust sizmasini engeller!)
+            if mtid == 1 and len(oca) == 3:
+                v0 = safe_float(oca[0].get("O"), 0.0)
+                v1 = safe_float(oca[1].get("O"), 0.0)
+                v2 = safe_float(oca[2].get("O"), 0.0)
+                ok0 = 1.01 <= v0 <= 35.0
+                ok1 = 1.01 <= v1 <= 35.0
+                ok2 = 1.01 <= v2 <= 35.0
+                if ok0 and ok1 and ok2:
+                    odds["ms1"], odds["msx"], odds["ms2"] = round(v0, 2), round(v1, 2), round(v2, 2)
+                    exact_keys.add("1x2")
+                elif ok0 or ok1 or ok2:
+                    if ok0:
+                        odds["ms1"] = round(v0, 2)
+                    if ok1:
+                        odds["msx"] = round(v1, 2)
+                    if ok2:
+                        odds["ms2"] = round(v2, 2)
+                    exact_keys.add("1x2")
+                    exact_keys.add("1x2_partial")
+                continue
+
             vals = [safe_float(o.get("O"), 0.0) for o in oca]
             if not vals or any(v < 1.01 or v > 35.0 for v in vals):
                 continue
 
-            # Nesine'de YALNIZCA kesin tam mac sonu MTID kodlarini kabul et (IY / Takim alt-ust sizmasini engeller!)
-            if mtid == 1 and len(vals) == 3:
-                odds["ms1"], odds["msx"], odds["ms2"] = round(vals[0], 2), round(vals[1], 2), round(vals[2], 2)
+            if False:
+                pass
             elif mtid == 2 and len(vals) == 3:
                 if vals[0] >= 1.12:
                     odds["dc1x"] = round(vals[0], 2)
@@ -895,7 +1109,7 @@ def _parse_nesine_events(sg_obj):
         _sanitize_market_odds(odds)
         if odds:
             parsed.append({
-                "home": hn, "away": an, "ts": 0, "odds": odds, "src": "nesine",
+                "home": hn, "away": an, "ts": ev_ts, "odds": odds, "src": "nesine",
                 "btts_exact": ("btts" in exact_keys),
                 "exact_keys": exact_keys,
             })
@@ -949,19 +1163,22 @@ def lookup_legal_odds_for_match(home_name, away_name, kickoff_ts, legal_bulten):
     score_by_src = {}
 
     for item in legal_bulten:
-        if kickoff_ts and item.get("ts"):
-            if abs(kickoff_ts - item["ts"]) > 7200:
-                continue
+        has_ts = bool(kickoff_ts and item.get("ts"))
+        if has_ts and abs(kickoff_ts - item["ts"]) > 7200:
+            continue
         sh = team_similarity(home_name, item["home"])
-        if sh < 0.52:
+        min_side = 0.75 if has_ts else 0.85
+        if sh < min_side:
             continue
         sa = team_similarity(away_name, item["away"])
-        if sa < 0.52:
+        if sa < min_side:
             continue
         avg_s = (sh + sa) / 2.0
-        if avg_s < 0.62:
+        min_avg = 0.80 if has_ts else 0.88
+        if avg_s < min_avg:
             continue
-        richness = min(0.05, len(item["odds"]) * 0.005)
+        # Eslesme dogrulugu her zaman market zenginliginden once gelir!
+        richness = min(0.015, len(item["odds"]) * 0.0015)
         total_s = avg_s + richness
         src_key = item.get("src") or "iddaa"
         if total_s > score_by_src.get(src_key, 0.0):
@@ -980,6 +1197,9 @@ def lookup_legal_odds_for_match(home_name, away_name, kickoff_ts, legal_bulten):
 
     for sec_src in ordered_srcs[1:]:
         sec = best_by_src[sec_src]
+        # Capraz-mac birlestirme korumasi: ikinci kaynak da birincil macla ayni iki takim olmali!
+        if team_similarity(primary["home"], sec["home"]) < 0.82 or team_similarity(primary["away"], sec["away"]) < 0.82:
+            continue
         sec_odds = sec["odds"]
         sec_exact = set(sec.get("exact_keys") or ())
         if sec.get("btts_exact"):
@@ -999,6 +1219,9 @@ def lookup_legal_odds_for_match(home_name, away_name, kickoff_ts, legal_bulten):
                 merged_exact.add(ek)
 
         for k, v in sec_odds.items():
+            # Birincil kaynakta 1-X-2 kismi/kapali (or. MS 2 = '-') ise diger kaynaktan 1-X-2 doldurma!
+            if "1x2_partial" in merged_exact and k in ("ms1", "msx", "ms2"):
+                continue
             if k not in merged:
                 merged[k] = v
 
@@ -4234,6 +4457,8 @@ def complete_live_community_odds(live_odds):
 
     i1, ix, i2 = 1.0 / live["ms1"], 1.0 / live["msx"], 1.0 / live["ms2"]
     s_inv = i1 + ix + i2
+    if s_inv < 1.02 or s_inv > 1.32:
+        return live, live_keys
     t1, tx, t2 = i1 / s_inv, ix / s_inv, i2 / s_inv
     payout = max(0.84, min(0.92, 1.0 / s_inv))
 
@@ -4303,7 +4528,7 @@ def run_pipeline():
         print(f"[ATLANDI] {today_iso} gunu icin sabah bulteni zaten guncel. API kotasi korundu.")
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.22 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.23 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -4723,7 +4948,7 @@ def run_pipeline():
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam + KG4 Motor v8.22 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam + KG4 Motor v8.23 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
