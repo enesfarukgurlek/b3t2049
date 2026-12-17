@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.23 - Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.24 - Genisletilmis Lig Radari (Hollanda/Portekiz/2.Ligler + Avrupa Saglam Adaylari) + Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -229,29 +229,39 @@ MAJOR_DOMESTIC_CUPS = {
     97,   # Taca da Liga (Portugal)
 }
 
-# RADAR EKRANI LIGLERI: UEFA (CL/EL/ECL) + 5 Buyuk Lig + Turkiye Super Lig & 1. Lig + Buyuk Yerel Kupalar
-# Bu liglerde o gun mac varsa oncelikli tarar ve "Lig & Avrupa Radari" ekraninda gosterir.
+# RADAR EKRANI LIGLERI (v8.24):
+# UEFA (CL/EL/ECL) + 5 Buyuk Lig + Turkiye Super Lig & 1. Lig + Hollanda + Portekiz + 4 Buyuk 2. Lig + Buyuk Kupalar
 RADAR_FEATURED_LEAGUES = {
     2: 100,    # UEFA Champions League
     3: 99,     # UEFA Europa League
     848: 98,   # UEFA Conference League
     203: 97,   # Turkiye Super Lig
-    204: 96,   # Turkiye 1. Lig
-    39: 95,    # Premier League
-    140: 94,   # La Liga
-    135: 93,   # Serie A
-    78: 92,    # Bundesliga
-    61: 91,    # Ligue 1
-    45: 90,    # FA Cup
-    48: 89,    # EFL Cup
-    137: 89,   # Coppa Italia
-    143: 89,   # Copa del Rey
-    81: 88,    # DFB Pokal
-    206: 88,   # Turkiye Kupasi
-    66: 87,    # Coupe de France
-    96: 87,    # Taca de Portugal
-    90: 86,    # KNVB Beker
+    39: 96,    # Premier League
+    140: 95,   # La Liga
+    135: 94,   # Serie A
+    78: 93,    # Bundesliga
+    61: 92,    # Ligue 1
+    88: 91,    # Hollanda Eredivisie
+    94: 90,    # Portekiz Liga Portugal
+    204: 89,   # Turkiye 1. Lig
+    40: 88,    # England Championship
+    79: 87,    # Germany 2. Bundesliga
+    136: 87,   # Italy Serie B
+    141: 87,   # Spain La Liga 2
+    45: 86,    # FA Cup
+    48: 85,    # EFL Cup
+    137: 85,   # Coppa Italia
+    143: 85,   # Copa del Rey
+    81: 85,    # DFB Pokal
+    206: 85,   # Turkiye Kupasi
+    66: 84,    # Coupe de France
+    96: 84,    # Taca de Portugal
+    90: 84,    # KNVB Beker
 }
+
+# 2. Lig Radar havuzu (hafta sonu 25+ maclik yigilmada diger Avrupa 1. liglerini ezmemesi icin dengeli kademede taranir)
+RADAR_TIER2_FEATURED = {204, 40, 79, 136, 141}
+MAX_EU_CANDIDATES_IN_RADAR = 8
 
 # Deplasman taraf bahislerinin (X2, MS 2, Dep 1.5 Ust, MS 2 & 1.5 Ust) YASAKLI oldugu ligler:
 # Tum 2. ligler (TFF 1. Lig dahil), Konferans Ligi (848), ulusal kupalar, Balkan ligleri ve acil yedek ligler
@@ -267,7 +277,7 @@ UEFA_AND_CUP_LEAGUES = {2, 3, 848, 45, 48, 143, 137, 81, 66, 206, 90, 96, 97, 14
 PREFERRED_BOOKMAKERS = {8, 4, 6, 11, 1, 2, 3, 16, 32}
 
 # Tarama ve Oran Sinirlari
-DEFAULT_MAX_CANDIDATES = 52    # Tam 100 kotada ~52 mac (5 Buyuk Lig + TR + UEFA dahil) + 10 sakatlik + 2 rotasyon = ~66 istek
+DEFAULT_MAX_CANDIDATES = 68    # Tam 100 kotada ~68 mac (Genisletilmis Radar + Avrupa 1. Ligleri) + 10 sakatlik + 2 rotasyon = ~82 istek
 MAX_PER_LEAGUE_SCAN = 3
 DEFAULT_MAX_ODDS_CHECK = 12
 MAX_INJURY_PRECHECK = 10       # Son 6 secilmeden ONCE sakatlik kontrolu yapilacak finalist sayisi
@@ -1788,29 +1798,23 @@ def select_diverse_candidates(upcoming, today_iso, max_total=DEFAULT_MAX_CANDIDA
                 selected.append(fx)
                 used_ids.add(fid)
 
-    # Kademe 0b (RADAR LIGLERI ONCELIGI): Turkiye Super Lig, Turkiye 1. Lig & Avrupa 5 Buyuk Lig
-    # Round-robin ile her ligin maclari eksiksiz taranir (hafta sonu ~30-40 mac tek seferde sigar!)
-    dom_radar_pool = {lid: w for lid, w in RADAR_FEATURED_LEAGUES.items() if lid not in UEFA_COMPETITIONS}
-    if dom_radar_pool and len(selected) < max_total:
-        # En fazla 8'er turlu round-robin: hem tum ligler dengeli girer hem de ~35-42 macin tamami alinir
+    def _round_robin_fill(pool_dict, cap_n):
+        if not pool_dict or cap_n <= 0 or len(selected) >= max_total:
+            return
         by_lg_r = defaultdict(list)
         for fx in convenient:
             fid = (fx.get("fixture") or {}).get("id")
             lid = (fx.get("league") or {}).get("id")
-            if fid and fid not in used_ids and lid in dom_radar_pool:
+            if fid and fid not in used_ids and lid in pool_dict:
                 by_lg_r[lid].append(fx)
         for lid in by_lg_r:
             by_lg_r[lid].sort(key=lambda fx: ((fx.get("fixture") or {}).get("timestamp") or 0, (fx.get("fixture") or {}).get("id") or 0))
-        sorted_r_lids = sorted(by_lg_r.keys(), key=lambda lid: dom_radar_pool[lid], reverse=True)
-        # Diger 1. liglere (Isvicre, Belcika, Hollanda, Iskocya, Avusturya vb.) her kotada pay birak
-        rem_slots = max(0, max_total - len(selected))
-        reserve_tier1 = max(6, int(rem_slots * 0.35)) if rem_slots >= 14 else 0
-        radar_dom_cap = max(0, rem_slots - reserve_tier1)
-        radar_dom_added = 0
+        sorted_r_lids = sorted(by_lg_r.keys(), key=lambda lid: pool_dict[lid], reverse=True)
+        added = 0
         max_len_r = max((len(v) for v in by_lg_r.values()), default=0)
         for r_idx in range(max_len_r):
             for lid in sorted_r_lids:
-                if radar_dom_added >= radar_dom_cap or len(selected) >= max_total:
+                if added >= cap_n or len(selected) >= max_total:
                     break
                 if r_idx < len(by_lg_r[lid]):
                     fx = by_lg_r[lid][r_idx]
@@ -1818,18 +1822,42 @@ def select_diverse_candidates(upcoming, today_iso, max_total=DEFAULT_MAX_CANDIDA
                     if fid and fid not in used_ids:
                         selected.append(fx)
                         used_ids.add(fid)
-                        radar_dom_added += 1
-            if radar_dom_added >= radar_dom_cap or len(selected) >= max_total:
+                        added += 1
+            if added >= cap_n or len(selected) >= max_total:
                 break
 
-    # Kademe 1a: Diger Avrupa 1. Ligleri (Isvicre, Belcika, Hollanda, Iskocya, Avusturya, Portekiz vb.)
-    non_radar_tier1 = {lid: w for lid, w in TR_EU_TIER1_LEAGUES.items() if lid not in RADAR_FEATURED_LEAGUES}
-    if len(selected) < max_total:
-        selected.extend(_pick_from_pool(convenient, non_radar_tier1, max_total - len(selected), used_ids))
+    # Kademe 0b (1. LIG RADAR ONCELIGI): TR Super Lig, 5 Buyuk Lig, Eredivisie, Portekiz & Buyuk Kupalar
+    # Diger Avrupa 1. ligleri (Belcika, Iskocya, Avusturya, Isvicre, Yunanistan vb.) + 2. Lig Radari icin sabit pay ayrilir
+    tier1_radar_pool = {
+        lid: w for lid, w in RADAR_FEATURED_LEAGUES.items()
+        if lid not in UEFA_COMPETITIONS and lid not in RADAR_TIER2_FEATURED
+    }
+    rem_after_uefa = max(0, max_total - len(selected))
+    reserve_other_eu_t1 = max(8, int(rem_after_uefa * 0.26)) if rem_after_uefa >= 20 else (4 if rem_after_uefa >= 12 else 0)
+    reserve_radar_t2 = max(10, int(rem_after_uefa * 0.24)) if rem_after_uefa >= 20 else (4 if rem_after_uefa >= 12 else 0)
+    t1_radar_cap = max(0, rem_after_uefa - reserve_other_eu_t1 - reserve_radar_t2)
+    _round_robin_fill(tier1_radar_pool, t1_radar_cap)
 
-    # Kademe 1b: Hala yer varsa Radar 1. liglerinin kalan maclarini tamamla
+    # Kademe 1a (DIGER AVRUPA 1. LIGLERI): Belcika, Iskocya, Avusturya, Isvicre, Yunanistan, Danimarka, Polonya, Hirvatistan...
+    # Saglam kupon adaylari ve Avrupa Adaylari Radari icin her zaman garantili pay alir
+    non_radar_tier1 = {lid: w for lid, w in TR_EU_TIER1_LEAGUES.items() if lid not in RADAR_FEATURED_LEAGUES}
+    if non_radar_tier1 and len(selected) < max_total:
+        eu_t1_cap = min(max_total - len(selected), max(reserve_other_eu_t1, 12))
+        selected.extend(_pick_from_pool(convenient, non_radar_tier1, eu_t1_cap, used_ids))
+
+    # Kademe 1b (2. LIG RADARI): Turkiye 1. Lig, Championship, 2. Bundesliga, Serie B, La Liga 2 (dengeli round-robin)
+    tier2_radar_pool = {lid: RADAR_FEATURED_LEAGUES[lid] for lid in RADAR_TIER2_FEATURED if lid in RADAR_FEATURED_LEAGUES}
+    if tier2_radar_pool and len(selected) < max_total:
+        t2_radar_cap = min(max_total - len(selected), max(reserve_radar_t2, 16))
+        _round_robin_fill(tier2_radar_pool, t2_radar_cap)
+
+    # Kademe 1c: Hala bos tarama hakki varsa 1. Lig Radar + diger 1. lig + 2. Lig Radar kalanlarini tamamla
+    if len(selected) < max_total:
+        _round_robin_fill(tier1_radar_pool, max_total - len(selected))
     if len(selected) < max_total:
         selected.extend(_pick_from_pool(convenient, TR_EU_TIER1_LEAGUES, max_total - len(selected), used_ids))
+    if len(selected) < max_total:
+        _round_robin_fill(tier2_radar_pool, max_total - len(selected))
 
     # Kademe 2: Turkiye 1. Lig, Avrupa 2. Ligleri & Avrupa Yerel Kupalari (tum kalan tarama hakki boyunca dahil!)
     if len(selected) < max_total:
@@ -4528,7 +4556,7 @@ def run_pipeline():
         print(f"[ATLANDI] {today_iso} gunu icin sabah bulteni zaten guncel. API kotasi korundu.")
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.23 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.24 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -4844,6 +4872,34 @@ def run_pipeline():
             uefa_radar.append(r_entry)
             radar_only_items.append(r_entry)
 
+    # 10b. DIGER AVRUPA LIGLERINDEN SAGLAM ADAYLARI (0 ekstra kredi — ilk 6 disinda kalan en kaliteli Avrupa maclari!)
+    radar_seen_fids = {r["fixture_id"] for r in uefa_radar}
+    eu_cand_added = 0
+    for cand_item in filtered_pool:
+        if eu_cand_added >= MAX_EU_CANDIDATES_IN_RADAR:
+            break
+        cfid = cand_item.get("fixture_id")
+        if not cfid or cfid in official_by_fid or cfid in radar_seen_fids:
+            continue
+        c_entry = dict(cand_item)
+        c_entry["coupon_type"] = "radar"
+        c_entry["status"] = "eu_candidate"
+        c_entry["status_label"] = "⭐ AVRUPA SAĞLAM ADAYI"
+        c_entry["filter_reason"] = "Sağlam kupon kriterlerini geçti; ilk 6 sıralamasının hemen dışında kaldı"
+        fx_pair = scanned_raw_fx.get(cfid)
+        if fx_pair:
+            c_entry["kickoff_ts"] = (fx_pair[0].get("fixture") or {}).get("timestamp") or 0
+        c_entry["analysis"] = build_rule_based_turkish_analysis(c_entry)
+        for k_tmp in ("home_id", "away_id", "is_tier1", "is_volatile", "ban_safe1", "injury_checked"):
+            c_entry.pop(k_tmp, None)
+        uefa_radar.append(c_entry)
+        radar_only_items.append(c_entry)
+        radar_seen_fids.add(cfid)
+        eu_cand_added += 1
+
+    if eu_cand_added > 0:
+        print(f"[AVRUPA ADAY] Diger Avrupa liglerinden {eu_cand_added} yuksek kaliteli saglam adayi Radara eklendi (0 ekstra kredi).")
+
     uefa_radar.sort(key=_kickoff_minutes)
 
     # Resmi kupon + KG Var ozel + sadece-radar maclarini Gemini ile zenginlestir
@@ -4863,7 +4919,7 @@ def run_pipeline():
     for r_entry in uefa_radar:
         if r_entry["fixture_id"] in official_by_fid:
             r_entry["analysis"] = official_by_fid[r_entry["fixture_id"]]["analysis"]
-        if r_entry["status"] == "radar_only":
+        if r_entry["status"] in ("radar_only", "eu_candidate"):
             print(f"[RADAR  ] [{r_entry['league'][:12]:12s}] {r_entry['home']} - {r_entry['away']} ({r_entry['kickoff']}) | {r_entry['pick']} @{r_entry['odds']} ({r_entry['odds_source']}) | %{r_entry['confidence']} | Sebep: {r_entry['filter_reason']}")
 
     safe1_total_odds = calc_total_odds(safe1_picks)
@@ -4948,7 +5004,7 @@ def run_pipeline():
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam + KG4 Motor v8.23 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam + KG4 Motor v8.24 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
