@@ -1971,5 +1971,227 @@
         "won": true
       }
     ]
+  },
+  {
+    "date": "2026-12-17",
+    "mode": "dual_safe",
+    "safe_won": 1,
+    "safe_total": 1,
+    "value_won": 0,
+    "value_total": 0,
+    "btts_won": 0,
+    "btts_total": 0,
+    "radar_won": 12,
+    "radar_total": 18,
+    "matches": [
+      {
+        "match": "Ajax - Getafe",
+        "league": "UEFA Europa Conference League",
+        "pick": "2.5 Üst",
+        "odds": 1.35,
+        "score": "1-2",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "FC Andorra - Tenerife",
+        "league": "Copa del Rey (Spain)",
+        "pick": "2.5 Üst",
+        "odds": 1.81,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Üst oranı @1.81 (> 1.60 tavan)",
+        "won": false
+      },
+      {
+        "match": "Atalanta - Mjallby AIF",
+        "league": "UEFA Europa Conference League",
+        "pick": "3.5 Alt",
+        "odds": 1.48,
+        "score": "4-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Son 5 maç gol temposu patlama sınırının üstünde (> 3.35)",
+        "won": false
+      },
+      {
+        "match": "Borac Banja Luka - Riga",
+        "league": "UEFA Europa Conference League",
+        "pick": "3.5 Alt",
+        "odds": 1.41,
+        "score": "0-6",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Toplam gol beklentisi yüksek (xG 2.74)",
+        "won": false
+      },
+      {
+        "match": "SC Braga - Egnatia Rrogozhinë",
+        "league": "UEFA Europa Conference League",
+        "pick": "3.5 Alt",
+        "odds": 1.46,
+        "score": "4-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Model–Piyasa sapması %19 (> %10 kilidi)",
+        "won": false
+      },
+      {
+        "match": "FK Crvena Zvezda - Trabzonspor",
+        "league": "UEFA Europa Conference League",
+        "pick": "2.5 Üst",
+        "odds": 1.27,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Canlı İddaa/piyasa oranı eşleşmedi",
+        "won": true
+      },
+      {
+        "match": "CSKA Sofia - FC Thun",
+        "league": "UEFA Europa Conference League",
+        "pick": "KG Var",
+        "odds": 1.36,
+        "score": "4-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Gol atamama (kısır hücum) oranı %60 ve düşük gol üretimi",
+        "won": true
+      },
+      {
+        "match": "Gent - Brann",
+        "league": "UEFA Europa Conference League",
+        "pick": "3.5 Alt",
+        "odds": 1.43,
+        "score": "2-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Model–Piyasa sapması %14 (> %10 kilidi)",
+        "won": true
+      },
+      {
+        "match": "Inter Club d'Escaldes - Aarhus",
+        "league": "UEFA Europa Conference League",
+        "pick": "3.5 Alt",
+        "odds": 1.43,
+        "score": "0-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Toplam gol beklentisi yüksek (xG 2.59)",
+        "won": true
+      },
+      {
+        "match": "FK Jablonec - FC Iberia 1999",
+        "league": "UEFA Europa Conference League",
+        "pick": "3.5 Alt",
+        "odds": 1.35,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Model–Piyasa sapması %19 (> %10 kilidi)",
+        "won": true
+      },
+      {
+        "match": "Kauno Žalgiris - SC Freiburg",
+        "league": "UEFA Europa Conference League",
+        "pick": "2.5 Üst",
+        "odds": 1.55,
+        "score": "0-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Üst: Son 5 maç toplam gol üretimi düşük (2.40 < 2.65)",
+        "won": true
+      },
+      {
+        "match": "FC Lugano - St. Truiden",
+        "league": "UEFA Europa Conference League",
+        "pick": "3.5 Alt",
+        "odds": 1.43,
+        "score": "2-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Son 5 maç gol temposu patlama sınırının üstünde (> 3.35)",
+        "won": true
+      },
+      {
+        "match": "FC Midtjylland - HNK Hajduk Split",
+        "league": "UEFA Europa Conference League",
+        "pick": "2.5 Üst",
+        "odds": 1.46,
+        "score": "0-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Üst: Son 5 maç toplam gol üretimi düşük (2.20 < 2.65)",
+        "won": false
+      },
+      {
+        "match": "Monaco - Lincoln Red Imps FC",
+        "league": "UEFA Europa Conference League",
+        "pick": "2.5 Üst",
+        "odds": 1.33,
+        "score": "6-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Üst: Yasal ön bültende oranı bulunamadı",
+        "won": true
+      },
+      {
+        "match": "FC Nordsjaelland - KuPS",
+        "league": "UEFA Europa Conference League",
+        "pick": "MS 1",
+        "odds": 1.18,
+        "score": "5-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Canlı İddaa/piyasa oranı eşleşmedi",
+        "won": true
+      },
+      {
+        "match": "Pafos - Heart Of Midlothian",
+        "league": "UEFA Europa Conference League",
+        "pick": "KG Var",
+        "odds": 1.35,
+        "score": "0-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Ev sahibi son 5 maç gol üretimi düşük (0.80 < 0.90)",
+        "won": false
+      },
+      {
+        "match": "Panathinaikos - Brighton",
+        "league": "UEFA Europa Conference League",
+        "pick": "3.5 Alt",
+        "odds": 1.32,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Son 5 maç gol temposu patlama sınırının üstünde (> 3.35)",
+        "won": true
+      },
+      {
+        "match": "Twente - Kairat Almaty",
+        "league": "UEFA Europa Conference League",
+        "pick": "3.5 Alt",
+        "odds": 1.52,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Toplam gol beklentisi yüksek (xG 2.75)",
+        "won": true
+      },
+      {
+        "match": "Universitatea Craiova - FC Copenhagen",
+        "league": "UEFA Europa Conference League",
+        "pick": "3.5 Alt",
+        "odds": 1.21,
+        "score": "0-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Canlı İddaa/piyasa oranı eşleşmedi",
+        "won": true
+      }
+    ]
   }
 ]
