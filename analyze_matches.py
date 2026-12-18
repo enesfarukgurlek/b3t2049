@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.24 - Genisletilmis Lig Radari (Hollanda/Portekiz/2.Ligler + Avrupa Saglam Adaylari) + Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.25 - Otomatik Supabase Kullanici Tahmin Karneleme + Gunluk Bulten Koruma + Genisletilmis Lig Radari (Hollanda/Portekiz/2.Ligler + Avrupa Saglam Adaylari) + Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -39,6 +39,10 @@ import requests
 
 API_BASE = "https://v3.football.api-sports.io"
 TR_TZ = timezone(timedelta(hours=3))
+
+# Supabase varsayilan baglanti (GitHub Secrets tanimli degilse bile kullanici tahminlerini otomatik sonuclandirir)
+DEFAULT_SUPABASE_URL = "https://xfwkmuhdphuwsbfctbcu.supabase.co"
+DEFAULT_SUPABASE_KEY = "sb_publishable_eS8xpka472GpyWJptMka_Q_EOMQIKYj"
 
 # =============================================================================
 # KUPON BOYUTLARI & KARNE BASLANGICI
@@ -1393,7 +1397,17 @@ def _sb_rest_base(supabase_url):
     return u + "/rest/v1"
 
 
-def _sb_headers(supabase_key):
+def get_supabase_config():
+    url = os.environ.get("SUPABASE_URL", "").strip() or DEFAULT_SUPABASE_URL
+    key = (
+        os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+        or os.environ.get("SUPABASE_ANON_KEY", "").strip()
+        or DEFAULT_SUPABASE_KEY
+    )
+    return url, key
+
+
+def _sb_headers(supabase_key, extra=None):
     k = str(supabase_key or "").strip()
     hdrs = {
         "apikey": k,
@@ -1402,13 +1416,29 @@ def _sb_headers(supabase_key):
     # Yeni sb_publishable_ / sb_secret_ anahtarlari JWT degildir; Authorization sadece legacy JWT (eyJ...) icin eklenir!
     if k.startswith("eyJ"):
         hdrs["Authorization"] = f"Bearer {k}"
+    if extra:
+        hdrs.update(extra)
     return hdrs
 
 
-def grade_supabase_predictions(fx_list, supabase_url, supabase_key):
+def _extract_90m_score(fx):
+    """Biten macin 90 dakikalik resmi skorunu dondurur (Iddaa kuraliyla birebir uyumlu)."""
+    st = ((fx.get("fixture") or {}).get("status") or {}).get("short")
+    if st not in ("FT", "AET", "PEN"):
+        return None
+    if st in ("AET", "PEN"):
+        ft = (fx.get("score") or {}).get("fulltime") or {}
+        if isinstance(ft.get("home"), int) and isinstance(ft.get("away"), int):
+            return ft["home"], ft["away"]
+    goals = fx.get("goals") or {}
+    if isinstance(goals.get("home"), int) and isinstance(goals.get("away"), int):
+        return goals["home"], goals["away"]
+    return None
+
+
+def grade_supabase_predictions(fx_list, supabase_url, supabase_key, pending_rows=None):
     """
-    Supabase'deki bekleyen ('pending') topluluk tahminlerini, gunun karne isteginde
-    ZATEN cekilen /fixtures?date={prev_date} sonuclariyla 0 EKSTRA API KREDISINE
+    Supabase'deki bekleyen ('pending') topluluk tahminlerini biten fiksturlerle
     otomatik sonuclandirir (won / lost + final_score + unit_net).
     Hem yeni sb_secret_ / sb_publishable_ hem legacy JWT anahtarlariyla tam uyumludur.
     """
@@ -1416,34 +1446,42 @@ def grade_supabase_predictions(fx_list, supabase_url, supabase_key):
         return 0
     base_url = _sb_rest_base(supabase_url)
     headers = _sb_headers(supabase_key)
+    patch_headers = _sb_headers(supabase_key, {"Prefer": "return=representation"})
 
     score_map = {}
     for fx in fx_list:
         fid = (fx.get("fixture") or {}).get("id")
-        st = ((fx.get("fixture") or {}).get("status") or {}).get("short")
-        goals = fx.get("goals") or {}
-        if fid and st in ("FT", "AET", "PEN") and isinstance(goals.get("home"), int) and isinstance(goals.get("away"), int):
-            score_map[int(fid)] = (goals["home"], goals["away"])
+        if not fid:
+            continue
+        sc = _extract_90m_score(fx)
+        if sc is not None:
+            score_map[int(fid)] = sc
 
     if not score_map:
         return 0
 
-    try:
-        r = requests.get(
-            f"{base_url}/predictions",
-            headers=headers,
-            params={"status": "eq.pending", "select": "id,fixture_id,pick_key,odds"},
-            timeout=15,
-        )
-        if r.status_code != 200:
-            print(f"[SUPABASE] Bekleyen tahminler okunamadi (HTTP {r.status_code}).")
+    if pending_rows is None:
+        try:
+            r = requests.get(
+                f"{base_url}/predictions",
+                headers=headers,
+                params={"status": "eq.pending", "select": "id,fixture_id,match_date,pick_key,odds", "limit": "1000"},
+                timeout=15,
+            )
+            if r.status_code != 200:
+                print(f"[SUPABASE] Bekleyen tahminler okunamadi (HTTP {r.status_code}): {r.text[:160]}")
+                return 0
+            pending_rows = r.json() or []
+        except Exception as e:
+            print(f"[SUPABASE] Okuma atlandi: {e}")
             return 0
-        pending_rows = r.json() or []
-    except Exception as e:
-        print(f"[SUPABASE] Okuma atlandi: {e}")
+
+    if not pending_rows:
         return 0
 
     graded = 0
+    matched = 0
+    rls_blocked = 0
     for row in pending_rows:
         try:
             fid = int(row.get("fixture_id") or 0)
@@ -1451,6 +1489,7 @@ def grade_supabase_predictions(fx_list, supabase_url, supabase_key):
             continue
         if fid not in score_map:
             continue
+        matched += 1
         hg, ag = score_map[fid]
         won = evaluate_pick_outcome(row.get("pick_key"), hg, ag)
         if won is None:
@@ -1467,19 +1506,112 @@ def grade_supabase_predictions(fx_list, supabase_url, supabase_key):
         try:
             pr = requests.patch(
                 f"{base_url}/predictions",
-                headers=headers,
+                headers=patch_headers,
                 params={"id": f"eq.{row['id']}"},
                 json=patch_body,
-                timeout=10,
+                timeout=12,
             )
             if pr.status_code in (200, 204):
-                graded += 1
-        except Exception:
-            pass
+                try:
+                    updated_arr = pr.json() if pr.text else []
+                except Exception:
+                    updated_arr = []
+                if pr.status_code == 200 and isinstance(updated_arr, list) and len(updated_arr) == 0:
+                    rls_blocked += 1
+                else:
+                    graded += 1
+            else:
+                print(f"[SUPABASE HATA] Tahmin #{row.get('id')} guncellenemedi (HTTP {pr.status_code}): {pr.text[:160]}")
+        except Exception as e:
+            print(f"[SUPABASE HATA] Tahmin #{row.get('id')} PATCH hatasi: {e}")
 
+    if rls_blocked > 0:
+        print(f"[SUPABASE UYARI] {rls_blocked} tahminde PATCH 0 satir guncelledi — Supabase predictions tablosunda UPDATE RLS politikasi eksik olabilir!")
     if graded > 0:
-        print(f"[SUPABASE] {graded} kullanici tahmini 0 ekstra krediyle otomatik sonuclandirildi!")
+        print(f"[SUPABASE] {graded}/{matched} kullanici tahmini otomatik sonuclandirildi!")
+    elif matched == 0 and pending_rows:
+        print(f"[SUPABASE] {len(pending_rows)} bekleyen tahminden biten mac eslesmesi cikmadi.")
     return graded
+
+
+def grade_all_pending_supabase(today_iso, api_key, prefetched_by_date=None):
+    """
+    Supabase'de gecmis gunlerden (match_date < today_iso veya 3+ saat once baslamis)
+    bekleyen ('pending') tum kullanici tahminlerini bulur; onceden cekilen fikstur varsa
+    0 ekstra krediyle, yoksa gun basina sadece 1 istekle hepsini sonuclandirir.
+    """
+    sb_url, sb_key = get_supabase_config()
+    if not sb_url or not sb_key:
+        print("[SUPABASE] URL/Key tanimli degil, kullanici karnesi atlandi.")
+        return 0
+
+    prefetched_by_date = dict(prefetched_by_date or {})
+    base_url = _sb_rest_base(sb_url)
+    headers = _sb_headers(sb_key)
+
+    try:
+        r = requests.get(
+            f"{base_url}/predictions",
+            headers=headers,
+            params={"status": "eq.pending", "select": "id,fixture_id,match_date,pick_key,odds,kickoff_ts", "limit": "1000"},
+            timeout=15,
+        )
+        if r.status_code != 200:
+            print(f"[SUPABASE] Bekleyen tahminler okunamadi (HTTP {r.status_code}): {r.text[:160]}")
+            return 0
+        all_pending = r.json() or []
+    except Exception as e:
+        print(f"[SUPABASE] Baglanti hatasi: {e}")
+        return 0
+
+    now_ts = int(datetime.now(TR_TZ).timestamp())
+    eligible_rows = []
+    dates_needed = set()
+    for row in all_pending:
+        mdate = str(row.get("match_date") or "").strip()
+        kts = safe_int(row.get("kickoff_ts"), 0)
+        is_past_day = bool(mdate and mdate < today_iso)
+        is_finished_today = bool(kts and kts < (now_ts - 3 * 3600))
+        if is_past_day or is_finished_today:
+            eligible_rows.append(row)
+            if mdate:
+                dates_needed.add(mdate)
+
+    if not eligible_rows:
+        print("[SUPABASE] Gecmis gunlerden bekleyen kullanici tahmini yok.")
+        return 0
+
+    sorted_dates = sorted(dates_needed, reverse=True)[:4]
+    combined_fx = []
+    seen_fids = set()
+
+    def _append_fx(lst):
+        for fx in (lst or []):
+            fid = (fx.get("fixture") or {}).get("id")
+            if fid and fid not in seen_fids:
+                seen_fids.add(fid)
+                combined_fx.append(fx)
+
+    # Oncelikle bugunun zaten cekilen fiksturleri varsa ekle (gece yarisi biten maclar icin 0 kredi)
+    if today_iso in prefetched_by_date:
+        _append_fx(prefetched_by_date[today_iso])
+
+    for d_iso in sorted_dates:
+        if d_iso in prefetched_by_date and prefetched_by_date[d_iso]:
+            _append_fx(prefetched_by_date[d_iso])
+        else:
+            if API_QUOTA["remaining"] is not None and API_QUOTA["remaining"] <= 2:
+                print(f"[SUPABASE] Kalan API hakki cok dusuk ({API_QUOTA['remaining']}), {d_iso} cekilemedi.")
+                break
+            fx_day = api_get("/fixtures", {"date": d_iso, "timezone": "Europe/Istanbul"}, api_key)
+            prefetched_by_date[d_iso] = fx_day or []
+            _append_fx(fx_day)
+
+    if not combined_fx:
+        print(f"[SUPABASE] {sorted_dates} tarihleri icin fikstur donmedi.")
+        return 0
+
+    return grade_supabase_predictions(combined_fx, sb_url, sb_key, pending_rows=eligible_rows)
 
 
 def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
@@ -1488,6 +1620,7 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
     cagrisiyla (tek kredi!) ceker, hem gecmis-karne.json dosyasina yazar hem de
     gunun-maclari.json icine gomulmek uzere dondurur.
     """
+    prefetched_by_date = {}
     history = []
     if os.path.exists(karne_path):
         try:
@@ -1535,10 +1668,7 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
                     if target_ids:
                         # Free planda %100 calisan date parametresiyle onceki gunun tum biten maclarini tek istekte cek
                         fx_list = api_get("/fixtures", {"date": prev_date, "timezone": "Europe/Istanbul"}, api_key)
-                        sb_url = os.environ.get("SUPABASE_URL", "").strip()
-                        sb_key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip() or os.environ.get("SUPABASE_ANON_KEY", "").strip()
-                        if sb_url and sb_key:
-                            grade_supabase_predictions(fx_list, sb_url, sb_key)
+                        prefetched_by_date[prev_date] = fx_list or []
                         score_map = {}
                         for fx in fx_list:
                             fid = (fx.get("fixture") or {}).get("id")
@@ -1660,7 +1790,7 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
             print(f"[BILGI] Karne guncelleme atlandi: {e}")
 
     if not history:
-        return None, []
+        return None, [], prefetched_by_date
 
     recent7 = history[-7:]
     sw = sum(d.get("safe_won", 0) for d in recent7)
@@ -1694,7 +1824,7 @@ def update_yesterday_scorecard(out_path, karne_path, today_iso, api_key):
         "last_btts": f"{last_day.get('btts_won', 0)}/{last_day.get('btts_total', 0)}",
         "last_radar": f"{last_day.get('radar_won', 0)}/{last_day.get('radar_total', 0)}",
     }
-    return summary, history
+    return summary, history, prefetched_by_date
 
 
 def is_convenient_kickoff(fx):
@@ -4552,11 +4682,13 @@ def run_pipeline():
     out_path = os.path.join("data", "gunun-maclari.json")
     karne_path = os.path.join("data", "gecmis-karne.json")
 
-    if event_name == "schedule" and already_refreshed_this_morning(out_path, today_iso):
-        print(f"[ATLANDI] {today_iso} gunu icin sabah bulteni zaten guncel. API kotasi korundu.")
+    force_rescan = os.environ.get("FORCE_RESCAN", "").strip() == "1"
+    if (not force_rescan) and already_refreshed_this_morning(out_path, today_iso):
+        print(f"[BULTEN KORUNDU] {today_iso} gununun sabah bulteni zaten hazir. Bultene dokunulmadan sadece bekleyen kullanici tahminleri sonuclandiriliyor...")
+        grade_all_pending_supabase(today_iso, api_key)
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.24 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.25 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -4568,26 +4700,12 @@ def run_pipeline():
         print("[UYARI] API-Football'dan fikstur donmedi. Mevcut dosya korunuyor.", file=sys.stderr)
         return
 
-    # 3. Dunun sonuclarini tek istekte karnele
-    scorecard, scorecard_history = update_yesterday_scorecard(out_path, karne_path, today_iso, api_key)
+    # 3. Dunun bot sonuclarini tek istekte karnele
+    scorecard, scorecard_history, prefetched_by_date = update_yesterday_scorecard(out_path, karne_path, today_iso, api_key)
+    prefetched_by_date[today_iso] = fixtures
 
-    # 3b. Eger Supabase aktifse ve hala bekleyen onceki gun tahminleri varsa (or. Pas gunu), tek istekte sonuclandir
-    sb_url_env = os.environ.get("SUPABASE_URL", "").strip()
-    sb_key_env = os.environ.get("SUPABASE_SERVICE_KEY", "").strip() or os.environ.get("SUPABASE_ANON_KEY", "").strip()
-    if sb_url_env and sb_key_env and (API_QUOTA["remaining"] is None or API_QUOTA["remaining"] > 18):
-        try:
-            yest_iso = (now_tr - timedelta(days=1)).strftime("%Y-%m-%d")
-            chk_r = requests.get(
-                _sb_rest_base(sb_url_env) + "/predictions",
-                headers=_sb_headers(sb_key_env),
-                params={"status": "eq.pending", "match_date": f"eq.{yest_iso}", "select": "id", "limit": "1"},
-                timeout=10,
-            )
-            if chk_r.status_code == 200 and len(chk_r.json() or []) > 0:
-                yest_fx = api_get("/fixtures", {"date": yest_iso, "timezone": "Europe/Istanbul"}, api_key)
-                grade_supabase_predictions(yest_fx, sb_url_env, sb_key_env)
-        except Exception as e:
-            print(f"[SUPABASE] Ek kontrol atlandi: {e}")
+    # 3b. Tum gecmis bekleyen Supabase kullanici tahminlerini ayni fiksturle (0 ek kredi!) sonuclandir
+    grade_all_pending_supabase(today_iso, api_key, prefetched_by_date)
 
     # 4. Yakin Avrupa/Kupa fikstur yogunlugunu tespit et (en fazla 2 API istegi; dar kotada 0)
     congested_map = detect_congested_teams(now_tr, api_key)
@@ -5004,7 +5122,7 @@ def run_pipeline():
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam + KG4 Motor v8.24 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam + KG4 Motor v8.25 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
