@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.25 - Otomatik Supabase Kullanici Tahmin Karneleme + Gunluk Bulten Koruma + Genisletilmis Lig Radari (Hollanda/Portekiz/2.Ligler + Avrupa Saglam Adaylari) + Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.26 - 38 Genis Bahis Marketi (IY/Yari Kazanir/2-3 Gol/Takim Gol/Kombine) + Otomatik Supabase Karneleme + Bulten Koruma + Genisletilmis Lig Radari (Hollanda/Portekiz/2.Ligler + Avrupa Saglam Adaylari) + Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -914,9 +914,12 @@ def _parse_iddaa_events(events):
             ):
                 # Kilit 1: Tek basina mt==2 koduna guvenme; yalnizca gercek 1-0/0-2 (veya 1x/x2) etiketlerini kabul et!
                 o1x = by_name.get("1-0") or by_name.get("1x")
+                o12 = by_name.get("1-2") or by_name.get("12")
                 ox2 = by_name.get("0-2") or by_name.get("x2")
                 if o1x and o1x >= 1.12:
                     odds["dc1x"] = round(o1x, 2)
+                if o12 and o12 >= 1.12:
+                    odds["dc12"] = round(o12, 2)
                 if ox2 and ox2 >= 1.12:
                     odds["dcx2"] = round(ox2, 2)
             elif len(ordered_odds) == 2 and is_no_sov and (mt == 89 or mst == 89):
@@ -1092,6 +1095,8 @@ def _parse_nesine_events(sg_obj):
             elif mtid == 2 and len(vals) == 3:
                 if vals[0] >= 1.12:
                     odds["dc1x"] = round(vals[0], 2)
+                if vals[1] >= 1.12:
+                    odds["dc12"] = round(vals[1], 2)
                 if vals[2] >= 1.12:
                     odds["dcx2"] = round(vals[2], 2)
             elif mtid == 89 and len(vals) == 2:
@@ -1343,8 +1348,9 @@ def compute_dynamic_budget(remaining_after_fixtures, has_live_legal_odds=False):
             return 0, 0, 0
 
 
-def evaluate_pick_outcome(pick_key, hg, ag):
+def evaluate_pick_outcome(pick_key, hg, ag, ht_hg=None, ht_ag=None):
     tot = hg + ag
+    # Ana Marketler
     if pick_key == "ms1":
         return hg > ag
     if pick_key == "msx":
@@ -1353,24 +1359,76 @@ def evaluate_pick_outcome(pick_key, hg, ag):
         return ag > hg
     if pick_key == "dc1x":
         return hg >= ag
+    if pick_key == "dc12":
+        return hg != ag
     if pick_key == "dcx2":
         return ag >= hg
-    if pick_key == "over15":
-        return tot >= 2
-    if pick_key == "over25":
-        return tot >= 3
-    if pick_key == "under25":
-        return tot <= 2
-    if pick_key == "under35":
-        return tot <= 3
     if pick_key == "btts_yes":
         return hg >= 1 and ag >= 1
     if pick_key == "btts_no":
         return hg == 0 or ag == 0
+    # Gol Marketleri
+    if pick_key == "over15":
+        return tot >= 2
+    if pick_key == "under15":
+        return tot <= 1
+    if pick_key == "over25":
+        return tot >= 3
+    if pick_key == "under25":
+        return tot <= 2
+    if pick_key == "over35":
+        return tot >= 4
+    if pick_key == "under35":
+        return tot <= 3
+    if pick_key == "goals_01":
+        return tot <= 1
+    if pick_key == "goals_23":
+        return 2 <= tot <= 3
+    if pick_key == "goals_4p":
+        return tot >= 4
+    # Takim Gol Marketleri
+    if pick_key == "home_over05":
+        return hg >= 1
     if pick_key == "home_over15":
         return hg >= 2
+    if pick_key == "home_over25":
+        return hg >= 3
+    if pick_key == "away_over05":
+        return ag >= 1
     if pick_key == "away_over15":
         return ag >= 2
+    if pick_key == "away_over25":
+        return ag >= 3
+    # Ilk Yari & Yari Kazanir Marketleri (score.halftime + 2. yari = FT - IY)
+    if pick_key in ("ht_ms1", "ht_msx", "ht_ms2", "ht_over05", "ht_over15", "home_win_half", "away_win_half"):
+        if ht_hg is None or ht_ag is None:
+            return None
+        ht_tot = ht_hg + ht_ag
+        sh_hg = hg - ht_hg
+        sh_ag = ag - ht_ag
+        if pick_key == "ht_ms1":
+            return ht_hg > ht_ag
+        if pick_key == "ht_msx":
+            return ht_hg == ht_ag
+        if pick_key == "ht_ms2":
+            return ht_ag > ht_hg
+        if pick_key == "ht_over05":
+            return ht_tot >= 1
+        if pick_key == "ht_over15":
+            return ht_tot >= 2
+        if pick_key == "home_win_half":
+            return (ht_hg > ht_ag) or (sh_hg > sh_ag)
+        if pick_key == "away_win_half":
+            return (ht_ag > ht_hg) or (sh_ag > sh_hg)
+    # Kombine Marketler
+    if pick_key == "over25_btts_yes":
+        return tot >= 3 and hg >= 1 and ag >= 1
+    if pick_key == "under25_btts_no":
+        return tot <= 2 and (hg == 0 or ag == 0)
+    if pick_key == "dc1x_over15":
+        return hg >= ag and tot >= 2
+    if pick_key == "dcx2_over15":
+        return ag >= hg and tot >= 2
     if pick_key == "ms1_over15":
         return hg > ag and tot >= 2
     if pick_key == "ms2_over15":
@@ -1422,17 +1480,28 @@ def _sb_headers(supabase_key, extra=None):
 
 
 def _extract_90m_score(fx):
-    """Biten macin 90 dakikalik resmi skorunu dondurur (Iddaa kuraliyla birebir uyumlu)."""
+    """Biten macin 90 dakikalik resmi skorunu (hg, ag) dondurur."""
+    sc = _extract_match_scores(fx)
+    return (sc[0], sc[1]) if sc is not None else None
+
+
+def _extract_match_scores(fx):
+    """Biten macin (hg, ag, ht_hg, ht_ag) skorlarini dondurur (90 dk Iddaa kurali + IY skoru)."""
     st = ((fx.get("fixture") or {}).get("status") or {}).get("short")
     if st not in ("FT", "AET", "PEN"):
         return None
+    score_obj = fx.get("score") or {}
+    ht = score_obj.get("halftime") or {}
+    ht_h = ht.get("home") if isinstance(ht.get("home"), int) else None
+    ht_a = ht.get("away") if isinstance(ht.get("away"), int) else None
+
     if st in ("AET", "PEN"):
-        ft = (fx.get("score") or {}).get("fulltime") or {}
+        ft = score_obj.get("fulltime") or {}
         if isinstance(ft.get("home"), int) and isinstance(ft.get("away"), int):
-            return ft["home"], ft["away"]
+            return ft["home"], ft["away"], ht_h, ht_a
     goals = fx.get("goals") or {}
     if isinstance(goals.get("home"), int) and isinstance(goals.get("away"), int):
-        return goals["home"], goals["away"]
+        return goals["home"], goals["away"], ht_h, ht_a
     return None
 
 
@@ -1453,7 +1522,7 @@ def grade_supabase_predictions(fx_list, supabase_url, supabase_key, pending_rows
         fid = (fx.get("fixture") or {}).get("id")
         if not fid:
             continue
-        sc = _extract_90m_score(fx)
+        sc = _extract_match_scores(fx)
         if sc is not None:
             score_map[int(fid)] = sc
 
@@ -1490,17 +1559,20 @@ def grade_supabase_predictions(fx_list, supabase_url, supabase_key, pending_rows
         if fid not in score_map:
             continue
         matched += 1
-        hg, ag = score_map[fid]
-        won = evaluate_pick_outcome(row.get("pick_key"), hg, ag)
+        hg, ag, ht_hg, ht_ag = score_map[fid]
+        pk = row.get("pick_key")
+        won = evaluate_pick_outcome(pk, hg, ag, ht_hg, ht_ag)
         if won is None:
             continue
         odd_val = safe_float(row.get("odds"), 1.50)
         if odd_val < 1.02:
             odd_val = 1.50
         unit_net = round(odd_val - 1.0, 2) if won else -1.0
+        is_half_mkt = str(pk or "").startswith("ht_") or str(pk or "").endswith("_win_half")
+        score_str = f"{hg}-{ag} (İY {ht_hg}-{ht_ag})" if (is_half_mkt and ht_hg is not None and ht_ag is not None) else f"{hg}-{ag}"
         patch_body = {
             "status": "won" if won else "lost",
-            "final_score": f"{hg}-{ag}",
+            "final_score": score_str,
             "unit_net": unit_net,
         }
         try:
@@ -4530,16 +4602,49 @@ def maybe_polish_with_gemini(picks, gemini_key):
 
 
 ALL_COMMUNITY_MARKET_KEYS = (
-    "ms1", "msx", "ms2", "dc1x", "dcx2",
-    "btts_yes", "btts_no",
-    "over15", "over25", "under25", "under35",
+    # Ana
+    "ms1", "msx", "ms2", "dc1x", "dc12", "dcx2", "btts_yes", "btts_no",
+    # Gol
+    "over15", "under15", "over25", "under25", "over35", "under35",
+    "goals_01", "goals_23", "goals_4p",
+    # Takim
+    "home_over05", "home_over15", "home_over25",
+    "away_over05", "away_over15", "away_over25",
+    # Yari
+    "home_win_half", "away_win_half",
+    "ht_ms1", "ht_msx", "ht_ms2", "ht_over05", "ht_over15",
+    # Kombine
+    "over25_btts_yes", "under25_btts_no", "dc1x_over15", "dcx2_over15",
     "ms1_over15", "ms2_over15", "ms1_over25", "ms2_over25",
     "ms1_under35", "ms2_under35", "ms1_under45", "ms2_under45",
 )
 
 
+def _half_grid_probs(lh_half, la_half):
+    w1 = dx = w2 = o05 = o15 = 0.0
+    for h in range(7):
+        ph = poisson_pmf(lh_half, h)
+        for a in range(7):
+            p = ph * poisson_pmf(la_half, a)
+            if h > a:
+                w1 += p
+            elif h == a:
+                dx += p
+            else:
+                w2 += p
+            if h + a >= 1:
+                o05 += p
+            if h + a >= 2:
+                o15 += p
+    s = (w1 + dx + w2) or 1.0
+    return w1 / s, dx / s, w2 / s, min(0.98, o05 / s), min(0.98, o15 / s)
+
+
 def _poiss_grid_for_live_fit(lh, la):
     p1 = px = p2 = o15 = o25 = u35 = u45 = btts = 0.0
+    g01 = g23 = g4p = 0.0
+    ho05 = ho15 = ho25 = ao05 = ao15 = ao25 = 0.0
+    o25_btts = u25_nobtts = dc1x_o15 = dcx2_o15 = 0.0
     m1o15 = m2o15 = m1o25 = m2o25 = m1u35 = m2u35 = m1u45 = m2u45 = 0.0
     for h in range(9):
         ph = poisson_pmf(lh, h)
@@ -4550,6 +4655,7 @@ def _poiss_grid_for_live_fit(lh, la):
                 p1 += p
                 if tot >= 2:
                     m1o15 += p
+                    dc1x_o15 += p
                 if tot >= 3:
                     m1o25 += p
                 if tot <= 3:
@@ -4558,10 +4664,14 @@ def _poiss_grid_for_live_fit(lh, la):
                     m1u45 += p
             elif h == a:
                 px += p
+                if tot >= 2:
+                    dc1x_o15 += p
+                    dcx2_o15 += p
             else:
                 p2 += p
                 if tot >= 2:
                     m2o15 += p
+                    dcx2_o15 += p
                 if tot >= 3:
                     m2o25 += p
                 if tot <= 3:
@@ -4576,14 +4686,51 @@ def _poiss_grid_for_live_fit(lh, la):
                 u35 += p
             if tot <= 4:
                 u45 += p
+            if tot <= 1:
+                g01 += p
+            elif tot <= 3:
+                g23 += p
+            else:
+                g4p += p
+            if h >= 1:
+                ho05 += p
+            if h >= 2:
+                ho15 += p
+            if h >= 3:
+                ho25 += p
+            if a >= 1:
+                ao05 += p
+            if a >= 2:
+                ao15 += p
+            if a >= 3:
+                ao25 += p
             if h >= 1 and a >= 1:
                 btts += p
+                if tot >= 3:
+                    o25_btts += p
+            else:
+                if tot <= 2:
+                    u25_nobtts += p
     s = (p1 + px + p2) or 1.0
+    # 1. yari (~%44 gol) ve 2. yari (~%56 gol) dagilimi
+    ht1, htx, ht2, hto05, hto15 = _half_grid_probs(0.44 * lh, 0.44 * la)
+    sh1, _shx, sh2, _sho05, _sho15 = _half_grid_probs(0.56 * lh, 0.56 * la)
+    home_win_half = 1.0 - (1.0 - ht1) * (1.0 - sh1)
+    away_win_half = 1.0 - (1.0 - ht2) * (1.0 - sh2)
     return {
         "ms1": p1 / s, "msx": px / s, "ms2": p2 / s,
-        "dc1x": (p1 + px) / s, "dcx2": (p2 + px) / s,
-        "over15": o15, "over25": o25, "under25": max(0.01, 1.0 - o25), "under35": u35,
-        "btts_yes": btts, "btts_no": max(0.01, 1.0 - btts),
+        "dc1x": (p1 + px) / s, "dc12": (p1 + p2) / s, "dcx2": (p2 + px) / s,
+        "btts_yes": btts / s, "btts_no": max(0.01, 1.0 - (btts / s)),
+        "over15": o15 / s, "under15": max(0.01, 1.0 - (o15 / s)),
+        "over25": o25 / s, "under25": max(0.01, 1.0 - (o25 / s)),
+        "over35": max(0.01, 1.0 - (u35 / s)), "under35": u35 / s,
+        "goals_01": g01 / s, "goals_23": g23 / s, "goals_4p": g4p / s,
+        "home_over05": ho05 / s, "home_over15": ho15 / s, "home_over25": ho25 / s,
+        "away_over05": ao05 / s, "away_over15": ao15 / s, "away_over25": ao25 / s,
+        "home_win_half": home_win_half, "away_win_half": away_win_half,
+        "ht_ms1": ht1, "ht_msx": htx, "ht_ms2": ht2, "ht_over05": hto05, "ht_over15": hto15,
+        "over25_btts_yes": o25_btts / s, "under25_btts_no": u25_nobtts / s,
+        "dc1x_over15": dc1x_o15 / s, "dcx2_over15": dcx2_o15 / s,
         "ms1_over15": m1o15 / s, "ms2_over15": m2o15 / s,
         "ms1_over25": m1o25 / s, "ms2_over25": m2o25 / s,
         "ms1_under35": m1u35 / s, "ms2_under35": m2u35 / s,
@@ -4658,6 +4805,8 @@ def complete_live_community_odds(live_odds):
             cal = round(max(1.02, min(25.0, payout / p_k)), 2)
             if k == "dc1x":
                 cal = round(max(1.02, min(live["ms1"] - 0.02, 1.0 / (i1 + ix))), 2)
+            elif k == "dc12":
+                cal = round(max(1.02, 1.0 / (i1 + i2)), 2)
             elif k == "dcx2":
                 cal = round(max(1.02, min(live["ms2"] - 0.02, 1.0 / (i2 + ix))), 2)
             elif k.startswith("ms1_"):
@@ -4688,7 +4837,7 @@ def run_pipeline():
         grade_all_pending_supabase(today_iso, api_key)
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.25 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.26 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -5122,7 +5271,7 @@ def run_pipeline():
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam + KG4 Motor v8.25 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam + KG4 Motor v8.26 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
