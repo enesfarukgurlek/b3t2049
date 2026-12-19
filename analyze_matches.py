@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.27 - 38 Genis Bahis Marketi (IY/Yari Kazanir/2-3 Gol/Takim Gol/Kombine) + Otomatik Supabase Karneleme + Bulten Koruma + Genisletilmis Lig Radari (Hollanda/Portekiz/2.Ligler + Avrupa Saglam Adaylari) + Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.28 - 38 Genis Bahis Marketi (IY/Yari Kazanir/2-3 Gol/Takim Gol/Kombine) + Otomatik Supabase Karneleme + Bulten Koruma + Genisletilmis Lig Radari (Hollanda/Portekiz/2.Ligler + Avrupa Saglam Adaylari) + Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -298,7 +298,7 @@ SAFE_MAX_ODDS = 1.60
 SAFE_SWEET_MIN = 1.20
 SAFE_SWEET_MAX = 1.50
 COMBO25_MAX_ODDS = 1.72           # MS 1/2 & 2.5 Ust kombine marketi tavan orani
-RADAR_MIN_ODDS = 1.22             # v8.27: Radar ekraninda <1.22 olu oran (1.14 1.5 Ust / 1.17 1X) yasagi
+RADAR_MIN_ODDS = 1.22             # v8.28: Radar ekraninda <1.22 olu oran (1.14 1.5 Ust / 1.17 1X) yasagi
 
 # KG Var (BTTS) Ozel Yasal Oran Bandi (Yasal Iddaa'da 1.28-1.80 bandinda guclu KG Var maclari)
 BTTS_MIN_ODDS = 1.28
@@ -452,7 +452,7 @@ _TR_MAP = str.maketrans({
 _NOISE_WORDS = {
     # Standart kulup ekleri
     "fc", "fk", "sk", "sc", "ac", "cf", "cd", "ud", "sd", "rc", "rcd", "sv", "tsv", "vfb",
-    "vfl", "fsv", "bsc", "as", "ss", "us", "afc", "bk", "if", "ik", "nk", "sl", "gd", "ad",
+    "vfl", "fsv", "bsc", "bvb", "tsg", "ssv", "spvgg", "sg", "losc", "ogc", "ssc", "acf", "hnk", "gnk", "mke", "as", "ss", "us", "afc", "bk", "if", "ik", "nk", "sl", "gd", "ad",
     "ca", "cp", "ec", "se", "cr", "cs", "club", "clube", "sport", "spor", "futbol", "football",
     "calcio", "de", "del", "la", "le", "les", "los", "las", "der", "den", "van", "von",
     # Turkiye ligleri yaygin sponsor on/son ekleri (canli Iddaa eslesmesini bozmamasi icin)
@@ -563,6 +563,58 @@ _TEAM_ALIASES = {
     "gaziantep fk": "gaziantep",
     "bodrumspor": "bodrum",
     "bodrum fk": "bodrum",
+    "r b leipzig": "leipzig",
+    "rasenballsport leipzig": "leipzig",
+    "b dortmund": "borussia dortmund",
+    "bvb dortmund": "borussia dortmund",
+    "dortmund": "borussia dortmund",
+    "b monchengladbach": "borussia monchengladbach",
+    "m gladbach": "borussia monchengladbach",
+    "b m gladbach": "borussia monchengladbach",
+    "b munih": "bayern munich",
+    "b munich": "bayern munich",
+    "b leverkusen": "leverkusen",
+    "bayer 04 leverkusen": "leverkusen",
+    "e frankfurt": "eintracht frankfurt",
+    "w bremen": "werder bremen",
+    "u berlin": "union berlin",
+    "1 fc union berlin": "union berlin",
+    "1 fc koln": "cologne",
+    "1 fc nurnberg": "nuremberg",
+    "1 fc heidenheim": "heidenheim",
+    "heidenheim 1846": "heidenheim",
+    "1899 hoffenheim": "hoffenheim",
+    "mainz 05": "mainz",
+    "schalke 04": "schalke",
+    "hannover 96": "hannover",
+    "darmstadt 98": "darmstadt",
+    "hertha bsc": "hertha",
+    "hertha berlin": "hertha",
+    "h berlin": "hertha",
+    "r madrid": "real madrid",
+    "a madrid": "atletico madrid",
+    "a bilbao": "athletic bilbao",
+    "r sociedad": "real sociedad",
+    "r betis": "real betis",
+    "m united": "manchester united",
+    "m city": "manchester city",
+    "c palace": "crystal palace",
+    "a villa": "aston villa",
+    "n forest": "nottingham forest",
+    "o marsilya": "marseille",
+    "marsilya": "marseille",
+    "olympique de marseille": "marseille",
+    "olympique marseille": "marseille",
+    "o lyon": "lyon",
+    "olympique lyonnais": "lyon",
+    "olympique lyon": "lyon",
+    "stade rennais": "rennes",
+    "stade brestois": "brest",
+    "stade brestois 29": "brest",
+    "stade de reims": "reims",
+    "s lizbon": "sporting cp",
+    "s lisbon": "sporting cp",
+    "c brugge": "club brugge",
 }
 
 _TOKEN_EXPANSIONS = {
@@ -596,7 +648,7 @@ def normalize_team_name(name):
     if s in _TEAM_ALIASES:
         s = _TEAM_ALIASES[s]
     raw_tokens = [_TOKEN_EXPANSIONS.get(t, t) for t in s.split()]
-    tokens = [t for t in raw_tokens if t and t not in _NOISE_WORDS]
+    tokens = [t for t in raw_tokens if t and t not in _NOISE_WORDS and not (t.isdigit() and t in ("1", "04", "05", "07", "29", "48", "96", "98", "1846", "1848", "1860", "1899", "1909"))]
     if not tokens:
         tokens = raw_tokens
     joined = " ".join(tokens)
@@ -671,6 +723,12 @@ def team_similarity(name_a, name_b):
 
     toks_a = na.split()
     toks_b = nb.split()
+    # Tek harfli Turkce Iddaa/Nesine kisaltmasi acilimi (or. 'B. Dortmund' <-> 'Borussia Dortmund', 'E. Frankfurt' <-> 'Eintracht Frankfurt')
+    if len(toks_a) >= 2 and len(toks_b) >= 2:
+        if len(toks_a[0]) == 1 and len(toks_b[0]) > 1 and toks_b[0].startswith(toks_a[0]):
+            toks_a = [toks_b[0]] + toks_a[1:]
+        elif len(toks_b[0]) == 1 and len(toks_a[0]) > 1 and toks_a[0].startswith(toks_b[0]):
+            toks_b = [toks_a[0]] + toks_b[1:]
     mod_a = {t for t in toks_a if t in _SHARED_CLUB_MODIFIERS}
     mod_b = {t for t in toks_b if t in _SHARED_CLUB_MODIFIERS}
     dist_a = [t for t in toks_a if t not in _SHARED_CLUB_MODIFIERS]
@@ -2499,7 +2557,7 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
     blowout_any = (h_prof["max_match_goals"] >= 5 or a_prof["max_match_goals"] >= 5)
 
     # =========================================================================
-    # 1) 3.5 ALT (v8.27: Siki xG <= 2.45 + Patlama + Savunma Korumasi)
+    # 1) 3.5 ALT (v8.28: Siki xG <= 2.45 + Patlama + Savunma Korumasi)
     # =========================================================================
     if (
         league_id not in HIGH_TEMPO_NO_UNDER_LEAGUES
@@ -2533,7 +2591,7 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
             })
 
     # =========================================================================
-    # 2) 1.5 UST (v8.27: 0-0 / Beraberlik Serisi & Kontrollu Lig Korumali!)
+    # 2) 1.5 UST (v8.28: 0-0 / Beraberlik Serisi & Kontrollu Lig Korumali!)
     # =========================================================================
     is_ctrl_lg = league_id in CONTROLLED_UNDER_LEAGUES
     o15_min_prob = 0.79 if is_ctrl_lg else 0.75
@@ -4036,7 +4094,7 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
     best_lean = best_live_lean if best_live_lean is not None else best_model_lean
 
     if best_lean is None:
-        # v8.27: Son care secimi — yuksek xG'li maca asla 3.5 Alt basma!
+        # v8.28: Son care secimi — yuksek xG'li maca asla 3.5 Alt basma!
         if total_xg >= 2.45 and xg_home >= 0.95 and xg_away >= 0.85 and poiss["btts_yes"] >= 0.50:
             fb_odd = (market_odds_dict or {}).get("btts_yes") or estimate_fair_odd(poiss["btts_yes"])
             fb_src = "piyasa" if (market_odds_dict or {}).get("btts_yes") else "model"
@@ -4894,7 +4952,7 @@ def run_pipeline():
         grade_all_pending_supabase(today_iso, api_key)
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.27 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.28 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -5328,7 +5386,7 @@ def run_pipeline():
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam + KG4 Motor v8.27 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam + KG4 Motor v8.28 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
