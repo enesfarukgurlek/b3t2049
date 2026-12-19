@@ -2193,5 +2193,286 @@
         "won": true
       }
     ]
+  },
+  {
+    "date": "2026-12-18",
+    "mode": "dual_safe",
+    "safe_won": 3,
+    "safe_total": 3,
+    "value_won": 1,
+    "value_total": 2,
+    "btts_won": 1,
+    "btts_total": 3,
+    "radar_won": 8,
+    "radar_total": 17,
+    "matches": [
+      {
+        "match": "Amed - Göztepe",
+        "league": "Süper Lig (Turkey)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.23,
+        "score": "3-0",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Frosinone - Lazio",
+        "league": "Serie A (Italy)",
+        "pick": "2.5 Üst",
+        "odds": 1.2,
+        "score": "2-6",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "De Graafschap - Heracles",
+        "league": "Eerste Divisie (Netherlands)",
+        "pick": "2.5 Üst",
+        "odds": 1.2,
+        "score": "0-3",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "NAC Breda - Roda",
+        "league": "Eerste Divisie (Netherlands)",
+        "pick": "2.5 Üst",
+        "odds": 1.4,
+        "score": "2-0",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": false
+      },
+      {
+        "match": "Lecce - Inter",
+        "league": "Serie A (Italy)",
+        "pick": "2.5 Üst",
+        "odds": 1.29,
+        "score": "1-5",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Hellas Verona - Cremonese",
+        "league": "Serie B (Italy)",
+        "pick": "KG Var",
+        "odds": 1.59,
+        "score": "2-2",
+        "coupon": "btts",
+        "is_official": false,
+        "won": true
+      },
+      {
+        "match": "Bayern München - Werder Bremen",
+        "league": "Bundesliga (Germany)",
+        "pick": "KG Var",
+        "odds": 1.36,
+        "score": "2-0",
+        "coupon": "btts",
+        "is_official": false,
+        "won": false
+      },
+      {
+        "match": "Antwerp - OH Leuven",
+        "league": "Jupiler Pro League (Belgium)",
+        "pick": "KG Var",
+        "odds": 1.44,
+        "score": "1-0",
+        "coupon": "btts",
+        "is_official": false,
+        "won": false
+      },
+      {
+        "match": "Nice - Toulouse",
+        "league": "Coupe de France (France)",
+        "pick": "3.5 Alt",
+        "odds": 1.31,
+        "score": "3-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Model–Piyasa sapması %33 (> %10 kilidi)",
+        "won": false
+      },
+      {
+        "match": "Kasımpaşa - Fenerbahçe",
+        "league": "Süper Lig (Turkey)",
+        "pick": "2.5 Üst",
+        "odds": 1.37,
+        "score": "0-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Üst: Model ihtimali %59 (< %60 eşiği)",
+        "won": false
+      },
+      {
+        "match": "Nimes - Cannes",
+        "league": "Coupe de France (France)",
+        "pick": "3.5 Alt",
+        "odds": 1.14,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt oranı @1.14 (< 1.20 taban)",
+        "won": true
+      },
+      {
+        "match": "Reims - Rouen",
+        "league": "Coupe de France (France)",
+        "pick": "3.5 Alt",
+        "odds": 1.16,
+        "score": "2-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt oranı @1.16 (< 1.20 taban)",
+        "won": false
+      },
+      {
+        "match": "Bursaspor - Ümraniyespor",
+        "league": "1. Lig (Turkey)",
+        "pick": "3.5 Alt",
+        "odds": 1.32,
+        "score": "2-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Toplam gol beklentisi yüksek (xG 2.82)",
+        "won": true
+      },
+      {
+        "match": "Energie Cottbus - Holstein Kiel",
+        "league": "2. Bundesliga (Germany)",
+        "pick": "1.5 Üst",
+        "odds": 1.14,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Canlı İddaa/piyasa oranı eşleşmedi",
+        "won": false
+      },
+      {
+        "match": "1. FC Nürnberg - VfL Osnabrück",
+        "league": "2. Bundesliga (Germany)",
+        "pick": "1.5 Üst",
+        "odds": 1.16,
+        "score": "2-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Canlı İddaa/piyasa oranı eşleşmedi",
+        "won": true
+      },
+      {
+        "match": "Telstar - Willem II",
+        "league": "Eredivisie (Netherlands)",
+        "pick": "KG Var",
+        "odds": 1.5,
+        "score": "2-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Deplasman son 5 maç gol üretimi düşük (0.80 < 0.85)",
+        "won": false
+      },
+      {
+        "match": "Bayern München - Werder Bremen",
+        "league": "Bundesliga (Germany)",
+        "pick": "MS 1",
+        "odds": 1.2,
+        "score": "2-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var Özel (4'lü) kuponuna ayrıldı",
+        "won": true
+      },
+      {
+        "match": "Hellas Verona - Cremonese",
+        "league": "Serie B (Italy)",
+        "pick": "3.5 Alt",
+        "odds": 1.21,
+        "score": "2-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var Özel (4'lü) kuponuna ayrıldı",
+        "won": false
+      },
+      {
+        "match": "Bayonne - Angers",
+        "league": "Coupe de France (France)",
+        "pick": "3.5 Alt",
+        "odds": 1.21,
+        "score": "3-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Model–Piyasa sapması %26 (> %10 kilidi)",
+        "won": true
+      },
+      {
+        "match": "Clermont Foot - RED Star FC 93",
+        "league": "Coupe de France (France)",
+        "pick": "3.5 Alt",
+        "odds": 1.16,
+        "score": "6-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Canlı İddaa/piyasa oranı eşleşmedi",
+        "won": false
+      },
+      {
+        "match": "Oberlauterbach - Strasbourg",
+        "league": "Coupe de France (France)",
+        "pick": "2.5 Alt",
+        "odds": 1.25,
+        "score": "0-8",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Alt: Savunma direnci eşik altında",
+        "won": false
+      },
+      {
+        "match": "Stade Bordelais - Lorient",
+        "league": "Coupe de France (France)",
+        "pick": "3.5 Alt",
+        "odds": 1.64,
+        "score": "1-5",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Son 5 maç gol temposu patlama sınırının üstünde (> 3.35)",
+        "won": false
+      },
+      {
+        "match": "Versailles - Nantes",
+        "league": "Coupe de France (France)",
+        "pick": "1.5 Üst",
+        "odds": 1.15,
+        "score": "3-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1.5 Üst oranı @1.15 (< 1.20 taban)",
+        "won": true
+      },
+      {
+        "match": "Pontarlier - Saint Etienne",
+        "league": "Coupe de France (France)",
+        "pick": "2.5 Üst",
+        "odds": 1.58,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Üst: Model–Piyasa sapması %28 (> %10 kilidi)",
+        "won": true
+      },
+      {
+        "match": "West Brom - Sheffield Utd",
+        "league": "Championship (England)",
+        "pick": "3.5 Alt",
+        "odds": 1.14,
+        "score": "2-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt oranı @1.14 (< 1.20 taban)",
+        "won": true
+      }
+    ]
   }
 ]
