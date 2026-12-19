@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.26 - 38 Genis Bahis Marketi (IY/Yari Kazanir/2-3 Gol/Takim Gol/Kombine) + Otomatik Supabase Karneleme + Bulten Koruma + Genisletilmis Lig Radari (Hollanda/Portekiz/2.Ligler + Avrupa Saglam Adaylari) + Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.27 - 38 Genis Bahis Marketi (IY/Yari Kazanir/2-3 Gol/Takim Gol/Kombine) + Otomatik Supabase Karneleme + Bulten Koruma + Genisletilmis Lig Radari (Hollanda/Portekiz/2.Ligler + Avrupa Saglam Adaylari) + Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -298,7 +298,7 @@ SAFE_MAX_ODDS = 1.60
 SAFE_SWEET_MIN = 1.20
 SAFE_SWEET_MAX = 1.50
 COMBO25_MAX_ODDS = 1.72           # MS 1/2 & 2.5 Ust kombine marketi tavan orani
-RADAR_MIN_ODDS = 1.14             # Radar ekraninda <1.14 olu oran (or. 1.07) yasagi
+RADAR_MIN_ODDS = 1.22             # v8.27: Radar ekraninda <1.22 olu oran (1.14 1.5 Ust / 1.17 1X) yasagi
 
 # KG Var (BTTS) Ozel Yasal Oran Bandi (Yasal Iddaa'da 1.28-1.80 bandinda guclu KG Var maclari)
 BTTS_MIN_ODDS = 1.28
@@ -2357,6 +2357,8 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
     away_form_arr = translate_form(a_league.get("form"))
     h_recent_losses = home_form_arr.count("M")
     a_recent_losses = away_form_arr.count("M")
+    h_recent_draws = home_form_arr.count("B")
+    a_recent_draws = away_form_arr.count("B")
 
     is_volatile = (not is_dom_cup) and (
         abs(h_l5_gf - h_gf_home) > 1.15
@@ -2497,25 +2499,28 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
     blowout_any = (h_prof["max_match_goals"] >= 5 or a_prof["max_match_goals"] >= 5)
 
     # =========================================================================
-    # 1) 3.5 ALT (Lig + Patlama + Clean Sheet/FTS Korumali, 1.14-1.35 bandiyla uyumlu)
+    # 1) 3.5 ALT (v8.27: Siki xG <= 2.45 + Patlama + Savunma Korumasi)
     # =========================================================================
     if (
         league_id not in HIGH_TEMPO_NO_UNDER_LEAGUES
-        and poiss["under35"] >= 0.70
-        and total_xg <= 2.58
-        and h_l5_tot <= 3.35
-        and a_l5_tot <= 3.35
+        and poiss["under35"] >= 0.73
+        and total_xg <= 2.45
+        and h_l5_tot <= 3.20
+        and a_l5_tot <= 3.20
         and h2h_over35 <= 1
     ):
-        open_goal_fest = (
-            h_cs is not None and a_cs is not None and h_cs < 0.14 and a_cs < 0.14
-            and h_fts is not None and a_fts is not None and h_fts < 0.14 and a_fts < 0.14
+        weak_both_def = (
+            h_cs is not None and a_cs is not None and h_cs < 0.20 and a_cs < 0.20
         )
-        if not open_goal_fest:
+        open_goal_fest = (
+            h_cs is not None and a_cs is not None and h_cs < 0.16 and a_cs < 0.16
+            and h_fts is not None and a_fts is not None and h_fts < 0.18 and a_fts < 0.18
+        )
+        if not open_goal_fest and not weak_both_def:
             ctrl_b = 3.0 if league_id in CONTROLLED_UNDER_LEAGUES else 0.0
             cs_fts_b = 2.5 if (
-                (h_cs is not None and h_cs >= 0.32) or (a_cs is not None and a_cs >= 0.32)
-                or (h_fts is not None and h_fts >= 0.28) or (a_fts is not None and a_fts >= 0.28)
+                (h_cs is not None and h_cs >= 0.34) or (a_cs is not None and a_cs >= 0.34)
+                or (h_fts is not None and h_fts >= 0.30) or (a_fts is not None and a_fts >= 0.30)
             ) else 0.0
             h2h_b = 3.0 if (h2h_count >= 3 and h2h_under35 >= 3 and h2h_over35 == 0) else 0.0
             blow_pen = -5.0 if blowout_both else (-2.0 if blowout_any else 0.0)
@@ -2524,20 +2529,29 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
                 "prob": poiss["under35"],
                 "est_odds": estimate_fair_odd(poiss["under35"]),
                 "ban_safe1": blowout_both,
-                "pre_score": round(poiss["under35"] * 100 + ctrl_b + cs_fts_b + h2h_b + blow_pen + safe_sweet_bonus(poiss["under35"]) + tier_bonus + vol_pen + 1.5, 2),
+                "pre_score": round(poiss["under35"] * 100 + ctrl_b + cs_fts_b + h2h_b + blow_pen + safe_sweet_bonus(poiss["under35"]) + tier_bonus + vol_pen + 1.0, 2),
             })
 
     # =========================================================================
-    # 2) 1.5 UST (Clean Sheet / Failed-to-Score Korumali, 1.14-1.35 bandiyla uyumlu)
+    # 2) 1.5 UST (v8.27: 0-0 / Beraberlik Serisi & Kontrollu Lig Korumali!)
     # =========================================================================
+    is_ctrl_lg = league_id in CONTROLLED_UNDER_LEAGUES
+    o15_min_prob = 0.79 if is_ctrl_lg else 0.75
+    o15_min_xg = 2.80 if is_ctrl_lg else 2.55
+    o15_min_gf = 2.45 if is_ctrl_lg else 2.25
+    draw_stagnation_trap = (
+        (h_recent_draws >= 3 or a_recent_draws >= 3)
+        and (poiss["msx"] >= 0.28 or total_xg < 2.85)
+    )
     if (
-        poiss["over15"] >= 0.69
-        and total_xg >= 2.22
-        and max(h_form_pct, a_form_pct) >= 35
-        and (h_l5_gf + a_l5_gf) >= 1.90
+        poiss["over15"] >= o15_min_prob
+        and total_xg >= o15_min_xg
+        and max(h_form_pct, a_form_pct) >= 42
+        and (h_l5_gf + a_l5_gf) >= o15_min_gf
+        and not draw_stagnation_trap
     ):
-        dead_attack = (h_fts is not None and a_fts is not None and h_fts >= 0.35 and a_fts >= 0.35)
-        twin_walls = (h_cs is not None and a_cs is not None and h_cs >= 0.45 and a_cs >= 0.45)
+        dead_attack = (h_fts is not None and a_fts is not None and h_fts >= 0.32 and a_fts >= 0.32)
+        twin_walls = (h_cs is not None and a_cs is not None and h_cs >= 0.40 and a_cs >= 0.40)
         if not dead_attack and not twin_walls:
             scoring_b = 3.0 if (
                 h_cs is not None and a_cs is not None and h_cs <= 0.28 and a_cs <= 0.28
@@ -2545,12 +2559,13 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
             ) else 0.0
             h2h_b = 2.5 if (h2h_count >= 3 and h2h_over25 >= 2) else 0.0
             rot_pen = -2.5 if (home_cong_note or away_cong_note) else 0.0
+            ctrl_o15_pen = -2.5 if is_ctrl_lg else 0.0
             base_info["safe_angles"].append({
                 "pick": "1.5 Üst", "pick_key": "over15",
                 "prob": poiss["over15"],
                 "est_odds": estimate_fair_odd(poiss["over15"]),
-                "ban_safe1": False,
-                "pre_score": round(poiss["over15"] * 100 + scoring_b + h2h_b + rot_pen + safe_sweet_bonus(poiss["over15"]) + tier_bonus + vol_pen + 2.0, 2),
+                "ban_safe1": is_ctrl_lg and total_xg < 2.95,
+                "pre_score": round(poiss["over15"] * 100 + scoring_b + h2h_b + rot_pen + ctrl_o15_pen + safe_sweet_bonus(poiss["over15"]) + tier_bonus + vol_pen + 1.5, 2),
             })
 
     # =========================================================================
@@ -3276,7 +3291,7 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
         live_bonus = 3.5 if is_live_iddaa else 1.5
 
     # Minimum uzlasma olasiligi esigi
-    min_cons = MIN_BTTS_CONSENSUS_PROB if is_btts else (0.52 if is_combo_tight else (0.58 if is_combo_u45 else MIN_CONSENSUS_PROB))
+    min_cons = MIN_BTTS_CONSENSUS_PROB if is_btts else (0.52 if is_combo_tight else (0.58 if is_combo_u45 else (0.74 if pk in ("over15", "under35") else MIN_CONSENSUS_PROB)))
     if consensus_prob < min_cons:
         return None
 
@@ -3423,7 +3438,7 @@ def _diagnose_market_stage_for_angle(ang, lid, market_odds_dict, poiss_probs_map
         return f"{lbl}: Model–Piyasa sapması %{int(round(diff*100))} (> %{int(round(max_overconf*100))} kilidi)"
 
     cons = (mkt_weight * mkt_p) + (mdl_weight * ang["prob"])
-    min_cons = MIN_BTTS_CONSENSUS_PROB if is_btts else (0.52 if is_combo_tight else (0.58 if is_combo_u45 else MIN_CONSENSUS_PROB))
+    min_cons = MIN_BTTS_CONSENSUS_PROB if is_btts else (0.52 if is_combo_tight else (0.58 if is_combo_u45 else (0.74 if pk in ("over15", "under35") else MIN_CONSENSUS_PROB)))
     if cons < min_cons:
         return f"{lbl}: Uzlaşma olasılığı %{int(round(cons*100))} (< %{int(round(min_cons*100))} eşiği)"
 
@@ -3526,33 +3541,36 @@ def diagnose_radar_pick_rejection(best_lean, ctx, market_odds_dict, existing_rea
             return f"2.5 Üst: Son 5 maç toplam gol üretimi düşük ({h_l5_gf + a_l5_gf:.2f} < 2.65)"
 
     elif pk == "over15":
-        if poiss["over15"] < 0.69:
-            return f"1.5 Üst: Model ihtimali %{int(round(poiss['over15']*100))} (< %69 eşiği)"
-        if tot_xg < 2.22:
-            return f"1.5 Üst: Toplam xG {tot_xg:.2f} (< 2.22 eşiği)"
-        if max(h_form, a_form) < 35:
-            return "1.5 Üst: İki takımın da son 5 formu zayıf (< %35)"
-        if (h_l5_gf + a_l5_gf) < 1.90:
-            return f"1.5 Üst: Son 5 maç toplam gol üretimi düşük ({h_l5_gf + a_l5_gf:.2f} < 1.90)"
-        if h_fts is not None and a_fts is not None and h_fts >= 0.35 and a_fts >= 0.35:
-            return "1.5 Üst: İki takımın da gol atamama oranı yüksek (≥ %35)"
-        if h_cs is not None and a_cs is not None and h_cs >= 0.45 and a_cs >= 0.45:
-            return "1.5 Üst: İki takım da çok sık gol yemeden bitiriyor (≥ %45)"
+        is_c_lg = lid in CONTROLLED_UNDER_LEAGUES
+        min_p15 = 0.79 if is_c_lg else 0.75
+        min_x15 = 2.80 if is_c_lg else 2.55
+        min_g15 = 2.45 if is_c_lg else 2.25
+        if poiss["over15"] < min_p15:
+            return f"1.5 Üst: Model ihtimali %{int(round(poiss['over15']*100))} (< %{int(round(min_p15*100))} eşiği)"
+        if tot_xg < min_x15:
+            return f"1.5 Üst: Toplam xG {tot_xg:.2f} (< {min_x15:.2f} eşiği)"
+        if max(h_form, a_form) < 42:
+            return "1.5 Üst: İki takımın da son 5 formu zayıf (< %42)"
+        if (h_l5_gf + a_l5_gf) < min_g15:
+            return f"1.5 Üst: Son 5 maç toplam gol üretimi düşük ({h_l5_gf + a_l5_gf:.2f} < {min_g15:.2f})"
+        if (ctx.get("h_recent_draws", 0) >= 3 or ctx.get("a_recent_draws", 0) >= 3) and (poiss["msx"] >= 0.28 or tot_xg < 2.85):
+            return "1.5 Üst: Beraberlik serisi ve 0-0 / kısır maç riski yüksek"
+        if h_fts is not None and a_fts is not None and h_fts >= 0.32 and a_fts >= 0.32:
+            return "1.5 Üst: İki takımın da gol atamama oranı yüksek (≥ %32)"
+        if h_cs is not None and a_cs is not None and h_cs >= 0.40 and a_cs >= 0.40:
+            return "1.5 Üst: İki takım da çok sık gol yemeden bitiriyor (≥ %40)"
 
     elif pk == "under35":
         if lid in HIGH_TEMPO_NO_UNDER_LEAGUES:
             return "3.5 Alt: Yüksek tempolu ligde Alt tercihi kapalı"
-        if poiss["under35"] < 0.70 or tot_xg > 2.58:
+        if poiss["under35"] < 0.73 or tot_xg > 2.45:
             return f"3.5 Alt: Toplam gol beklentisi yüksek (xG {tot_xg:.2f})"
-        if h_l5_tot > 3.35 or a_l5_tot > 3.35:
-            return "3.5 Alt: Son 5 maç gol temposu patlama sınırının üstünde (> 3.35)"
+        if h_l5_tot > 3.20 or a_l5_tot > 3.20:
+            return "3.5 Alt: Son 5 maç gol temposu patlama sınırının üstünde (> 3.20)"
         if h2h_over35 > 1:
             return "3.5 Alt: H2H geçmişinde 4+ gollü maç sayısı yüksek"
-        if (
-            h_cs is not None and a_cs is not None and h_cs < 0.14 and a_cs < 0.14
-            and h_fts is not None and a_fts is not None and h_fts < 0.14 and a_fts < 0.14
-        ):
-            return "3.5 Alt: İki takım da açık ve bol gollü oynuyor"
+        if h_cs is not None and a_cs is not None and h_cs < 0.20 and a_cs < 0.20:
+            return "3.5 Alt: İki takımın da savunma direnci düşük (gol yememe < %20)"
 
     elif pk == "under25":
         if lid in HIGH_TEMPO_NO_UNDER_LEAGUES:
@@ -3829,8 +3847,17 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
     has_full_1x2 = (o_ms1 is not None and o_msx is not None and o_ms2 is not None)
     h_rec_losses = home_form_arr.count("M")
     a_rec_losses = away_form_arr.count("M")
-    h_opp_hot_r = (h_form_pct >= 70) or (len(home_form_arr) >= 4 and h_rec_losses == 0 and h_form_pct >= 60)
-    a_opp_hot_r = (a_form_pct >= 70) or (len(away_form_arr) >= 4 and a_rec_losses == 0 and a_form_pct >= 60)
+    h_rec_draws = home_form_arr.count("B")
+    a_rec_draws = away_form_arr.count("B")
+    h_l5_tot_r = h_l5_gf + h_l5_ga
+    a_l5_tot_r = a_l5_gf + a_l5_ga
+    h_cs_r = h_prof.get("cs_rate")
+    a_cs_r = a_prof.get("cs_rate")
+    h_fts_r = h_prof.get("fts_rate")
+    a_fts_r = a_prof.get("fts_rate")
+    is_ctrl_lg_r = league_id in CONTROLLED_UNDER_LEAGUES
+    h_opp_hot_r = (h_form_pct >= 65) or (len(home_form_arr) >= 4 and h_rec_losses == 0 and h_form_pct >= 58)
+    a_opp_hot_r = (a_form_pct >= 65) or (len(away_form_arr) >= 4 and a_rec_losses == 0 and a_form_pct >= 58)
 
     # Canli 2.5 Alt/Ust piyasasi varsa, bultende direkt acilmayan 3.5 Alt / 1.5 Ust icin piyasa gol temposunu (lam_mkt) cikar
     lam_mkt_radar = None
@@ -3873,12 +3900,31 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
         elif pk == "ms2":
             if m_prob < 0.50 or a_form_pct < 50 or a_rec_losses >= 3:
                 continue
-        elif pk == "under35" and m_prob < 0.64:
-            continue
-        elif pk == "under25" and m_prob < 0.54:
-            continue
-        elif pk == "over15" and m_prob < 0.65:
-            continue
+        elif pk == "under35":
+            if (
+                m_prob < 0.72
+                or total_xg > 2.45
+                or h_l5_tot_r > 3.20
+                or a_l5_tot_r > 3.20
+                or h2h_over35 > 1
+                or (h_cs_r is not None and a_cs_r is not None and h_cs_r < 0.20 and a_cs_r < 0.20)
+            ):
+                continue
+        elif pk == "under25":
+            if m_prob < 0.58 or total_xg > 2.25 or h_l5_tot_r > 3.00 or a_l5_tot_r > 3.00:
+                continue
+        elif pk == "over15":
+            r_o15_p = 0.78 if is_ctrl_lg_r else 0.74
+            r_o15_xg = 2.75 if is_ctrl_lg_r else 2.55
+            r_draw_trap = (h_rec_draws >= 3 or a_rec_draws >= 3) and (poiss["msx"] >= 0.28 or total_xg < 2.85)
+            if (
+                m_prob < r_o15_p
+                or total_xg < r_o15_xg
+                or (h_l5_gf + a_l5_gf) < 2.20
+                or r_draw_trap
+                or (h_fts_r is not None and a_fts_r is not None and h_fts_r >= 0.32 and a_fts_r >= 0.32)
+            ):
+                continue
         elif pk == "over25" and (m_prob < 0.55 or total_xg < 2.65):
             continue
         elif pk == "btts_yes" and m_prob < 0.52:
@@ -3969,7 +4015,7 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
 
         btts_b = 6.5 if (pk == "btts_yes" and src == "piyasa" and cons >= 0.54 and odd <= 1.75) else 0.0
         o25_b = 5.0 if (pk == "over25" and src == "piyasa" and cons >= 0.57 and 1.25 <= odd <= 1.75) else 0.0
-        u35_b = 3.5 if (pk == "under35" and cons >= 0.68 and 1.18 <= odd <= 1.48) else 0.0
+        u35_b = 2.0 if (pk == "under35" and total_xg <= 2.25 and cons >= 0.74 and 1.22 <= odd <= 1.48) else 0.0
         sc_val = (cons * 100.0) + live_b + odd_b + win_fav_b + btts_b + o25_b + u35_b - gap_pen
 
         lean_obj = {
@@ -3990,14 +4036,23 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
     best_lean = best_live_lean if best_live_lean is not None else best_model_lean
 
     if best_lean is None:
-        # Son care: oynanabilir orana en yakin gol secenegi (asla @1.07 1.5 Ust degil!)
-        if total_xg >= 2.65:
+        # v8.27: Son care secimi — yuksek xG'li maca asla 3.5 Alt basma!
+        if total_xg >= 2.45 and xg_home >= 0.95 and xg_away >= 0.85 and poiss["btts_yes"] >= 0.50:
+            fb_odd = (market_odds_dict or {}).get("btts_yes") or estimate_fair_odd(poiss["btts_yes"])
+            fb_src = "piyasa" if (market_odds_dict or {}).get("btts_yes") else "model"
+            best_lean = {
+                "pick": "KG Var", "pick_key": "btts_yes",
+                "odds": fb_odd, "odds_source": fb_src,
+                "confidence": int(round(min(80, max(50, poiss["btts_yes"] * 100.0)))),
+                "score": 50.0,
+            }
+        elif total_xg >= 2.55:
             fb_odd = (market_odds_dict or {}).get("over25") or estimate_fair_odd(poiss["over25"])
             fb_src = "piyasa" if (market_odds_dict or {}).get("over25") else "model"
             best_lean = {
                 "pick": "2.5 Üst", "pick_key": "over25",
                 "odds": fb_odd, "odds_source": fb_src,
-                "confidence": int(round(min(82, max(50, poiss["over25"] * 100.0)))),
+                "confidence": int(round(min(80, max(50, poiss["over25"] * 100.0)))),
                 "score": 50.0,
             }
         else:
@@ -4006,7 +4061,7 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
             best_lean = {
                 "pick": "3.5 Alt", "pick_key": "under35",
                 "odds": fb_odd, "odds_source": fb_src,
-                "confidence": int(round(min(82, max(50, poiss["under35"] * 100.0)))),
+                "confidence": int(round(min(80, max(50, poiss["under35"] * 100.0)))),
                 "score": 50.0,
             }
 
@@ -4059,6 +4114,8 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
         "a_l5_ga": a_l5_ga,
         "h_recent_losses": home_form_arr.count("M"),
         "a_recent_losses": away_form_arr.count("M"),
+        "h_recent_draws": h_rec_draws,
+        "a_recent_draws": a_rec_draws,
         "h_form_len": len(home_form_arr),
         "a_form_len": len(away_form_arr),
         "h_prof": h_prof,
@@ -4837,7 +4894,7 @@ def run_pipeline():
         grade_all_pending_supabase(today_iso, api_key)
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.26 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.27 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -5271,7 +5328,7 @@ def run_pipeline():
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam + KG4 Motor v8.26 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam + KG4 Motor v8.27 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
