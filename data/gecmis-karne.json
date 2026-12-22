@@ -1,55 +1,5 @@
 [
   {
-    "date": "2026-12-07",
-    "mode": "dual_safe",
-    "safe_won": 1,
-    "safe_total": 3,
-    "value_won": 1,
-    "value_total": 2,
-    "matches": [
-      {
-        "match": "Sepsi OSK Sfantu Gheorghe - Corvinul Hunedoara",
-        "pick": "3.5 Alt",
-        "odds": 1.14,
-        "score": "0-2",
-        "coupon": "safe1",
-        "won": true
-      },
-      {
-        "match": "OFK Beograd - Cukaricki",
-        "pick": "X2 Çifte Şans",
-        "odds": 1.17,
-        "score": "3-0",
-        "coupon": "safe1",
-        "won": false
-      },
-      {
-        "match": "Jong PSV U21 - De Graafschap",
-        "pick": "X2 Çifte Şans",
-        "odds": 1.16,
-        "score": "3-1",
-        "coupon": "safe1",
-        "won": false
-      },
-      {
-        "match": "Fatih Karagümrük - Vanspor FK",
-        "pick": "X2 Çifte Şans",
-        "odds": 1.28,
-        "score": "3-1",
-        "coupon": "safe2",
-        "won": false
-      },
-      {
-        "match": "Viborg - Sonderjyske",
-        "pick": "MS 1",
-        "odds": 1.28,
-        "score": "2-0",
-        "coupon": "safe2",
-        "won": true
-      }
-    ]
-  },
-  {
     "date": "2026-12-08",
     "mode": "dual_safe",
     "safe_won": 0,
@@ -3779,6 +3729,94 @@
         "is_official": false,
         "filter_reason": "3.5 Alt: Son 5 maç gol temposu patlama sınırının üstünde (> 3.20)",
         "won": true
+      }
+    ]
+  },
+  {
+    "date": "2026-12-21",
+    "mode": "dual_safe",
+    "safe_won": 0,
+    "safe_total": 0,
+    "value_won": 1,
+    "value_total": 2,
+    "btts_won": 1,
+    "btts_total": 1,
+    "radar_won": 2,
+    "radar_total": 4,
+    "matches": [
+      {
+        "match": "Manisa F.K. - Sarıyer",
+        "league": "1. Lig (Turkey)",
+        "pick": "3.5 Alt",
+        "odds": 1.23,
+        "score": "6-2",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": false
+      },
+      {
+        "match": "Rio Ave - Benfica",
+        "league": "Primeira Liga (Portugal)",
+        "pick": "MS 2 & 2.5 Üst",
+        "odds": 1.21,
+        "score": "2-5",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Athletic Club - Real Betis",
+        "league": "La Liga (Spain)",
+        "pick": "KG Var",
+        "odds": 1.42,
+        "score": "2-1",
+        "coupon": "btts",
+        "is_official": false,
+        "won": true
+      },
+      {
+        "match": "Mardin 1969 - Pendikspor",
+        "league": "1. Lig (Turkey)",
+        "pick": "3.5 Alt",
+        "odds": 1.26,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Uzlaşma olasılığı %74 (< %74 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Trabzonspor - Kocaelispor",
+        "league": "Süper Lig (Turkey)",
+        "pick": "MS 1",
+        "odds": 1.34,
+        "score": "0-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "MS 1: Model galibiyet ihtimali %54 (< %56 eşiği)",
+        "won": false
+      },
+      {
+        "match": "Al-Ittihad FC - Al Shabab",
+        "league": "Pro League (Saudi-Arabia)",
+        "pick": "KG Var",
+        "odds": 1.29,
+        "score": "4-4",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Model ihtimali %53 (< %54 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Chelsea - Aston Villa",
+        "league": "Premier League (England)",
+        "pick": "KG Var",
+        "odds": 1.35,
+        "score": "0-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Gol yememe (duvar savunma) oranı %43 (> %40 sınırı)",
+        "won": false
       }
     ]
   }
