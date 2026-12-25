@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.29 - 38 Genis Bahis Marketi (IY/Yari Kazanir/2-3 Gol/Takim Gol/Kombine) + Otomatik Supabase Karneleme + Bulten Koruma + Genisletilmis Lig Radari (Hollanda/Portekiz/2.Ligler + Avrupa Saglam Adaylari) + Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.30 - 38 Genis Bahis Marketi (IY/Yari Kazanir/2-3 Gol/Takim Gol/Kombine) + Otomatik Supabase Karneleme + Bulten Koruma + Genisletilmis Lig Radari (Hollanda/Portekiz/2.Ligler + Avrupa Saglam Adaylari) + Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -52,8 +52,8 @@ SAFE2_COUPON_SIZE = 3
 BTTS_COUPON_SIZE = 4
 SCORECARD_START_DATE = "2026-12-06"
 
-# Saat siniri: 09:00 - 23:15 TR (Gece yarisi / Amerika sabaha karsi maclarini eler)
-MIN_KICKOFF_HOUR_TR = 13
+# Saat siniri: 11:00 - 23:15 TR (Erken Avrupa ogle maclari dahil, gece yarisi / Amerika maclarini eler)
+MIN_KICKOFF_HOUR_TR = 11
 MAX_KICKOFF_HOUR_TR = 23
 MAX_KICKOFF_MIN_TR = 15
 
@@ -251,8 +251,11 @@ RADAR_FEATURED_LEAGUES = {
     61: 92,    # Ligue 1
     88: 91,    # Hollanda Eredivisie
     94: 90,    # Portekiz Liga Portugal
+    144: 90,   # Belcika Pro League
+    179: 89,   # Iskocya Premiership
     204: 89,   # Turkiye 1. Lig
     40: 88,    # England Championship
+    41: 86,    # England League One
     79: 87,    # Germany 2. Bundesliga
     136: 87,   # Italy Serie B
     141: 87,   # Spain La Liga 2
@@ -269,7 +272,7 @@ RADAR_FEATURED_LEAGUES = {
 }
 
 # 2. Lig Radar havuzu (hafta sonu 25+ maclik yigilmada diger Avrupa 1. liglerini ezmemesi icin dengeli kademede taranir)
-RADAR_TIER2_FEATURED = {204, 40, 79, 136, 141, 307}
+RADAR_TIER2_FEATURED = {204, 40, 41, 79, 136, 141, 307}
 MAX_EU_CANDIDATES_IN_RADAR = 8
 
 # Deplasman taraf bahislerinin (X2, MS 2, Dep 1.5 Ust, MS 2 & 1.5 Ust) YASAKLI oldugu ligler:
@@ -290,7 +293,7 @@ DEFAULT_MAX_CANDIDATES = 68    # Tam 100 kotada ~68 mac (Genisletilmis Radar + A
 MAX_PER_LEAGUE_SCAN = 3
 DEFAULT_MAX_ODDS_CHECK = 12
 MAX_INJURY_PRECHECK = 10       # Son 6 secilmeden ONCE sakatlik kontrolu yapilacak finalist sayisi
-MAX_PER_LEAGUE_PICK = 2
+MAX_PER_LEAGUE_PICK = None     # v8.30: Lig basi kupon siniri kaldirildi (saf kalite oncelikli)
 
 # Yasal Bahis (Iddaa) Marj Kalibrasyonu
 IDDAA_GLOBAL_MULTIPLIER = 0.91
@@ -303,7 +306,7 @@ SAFE_MAX_ODDS = 1.60
 SAFE_SWEET_MIN = 1.20
 SAFE_SWEET_MAX = 1.50
 COMBO25_MAX_ODDS = 1.72           # MS 1/2 & 2.5 Ust kombine marketi tavan orani
-RADAR_MIN_ODDS = 1.22             # v8.29: Radar ekraninda <1.22 olu oran (1.14 1.5 Ust / 1.17 1X) yasagi
+RADAR_MIN_ODDS = 1.22             # v8.30: Radar ekraninda <1.22 olu oran (1.14 1.5 Ust / 1.17 1X) yasagi
 
 # KG Var (BTTS) Ozel Yasal Oran Bandi (Yasal Iddaa'da 1.28-1.80 bandinda guclu KG Var maclari)
 BTTS_MIN_ODDS = 1.28
@@ -2594,7 +2597,7 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
     blowout_any = (h_prof["max_match_goals"] >= 5 or a_prof["max_match_goals"] >= 5)
 
     # =========================================================================
-    # 1) 3.5 ALT (v8.29: Siki xG <= 2.45 + Patlama + Savunma Korumasi)
+    # 1) 3.5 ALT (v8.30: Siki xG <= 2.45 + Patlama + Savunma Korumasi)
     # =========================================================================
     if (
         league_id not in HIGH_TEMPO_NO_UNDER_LEAGUES
@@ -2629,7 +2632,7 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
             })
 
     # =========================================================================
-    # 2) 1.5 UST (v8.29: 0-0 / Beraberlik Serisi & Kontrollu Lig Korumali!)
+    # 2) 1.5 UST (v8.30: 0-0 / Beraberlik Serisi & Kontrollu Lig Korumali!)
     # =========================================================================
     is_ctrl_lg = league_id in CONTROLLED_UNDER_LEAGUES
     o15_min_prob = 0.79 if is_ctrl_lg else 0.75
@@ -3946,7 +3949,7 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
     o_msx = market_odds_dict.get("msx") if market_odds_dict else None
     o_ms2 = market_odds_dict.get("ms2") if market_odds_dict else None
     has_full_1x2 = (o_ms1 is not None and o_msx is not None and o_ms2 is not None)
-    # v8.29 YEREL KUPA AMATOR MAC KORUMASI: Canli 1-X-2 orani acilmamis kupa maclarini (or. Castanet-Marseille, Sable-Rennes) Radardan cikar!
+    # v8.30 YEREL KUPA AMATOR MAC KORUMASI: Canli 1-X-2 orani acilmamis kupa maclarini (or. Castanet-Marseille, Sable-Rennes) Radardan cikar!
     if is_dom_cup_r and (not market_odds_dict or not has_full_1x2):
         return None
     h_rec_losses = home_form_arr.count("M")
@@ -4032,7 +4035,7 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
         elif pk == "over25" and (m_prob < 0.55 or total_xg < 2.65):
             continue
         elif pk == "btts_yes":
-            # v8.29 RADAR KG VAR KORUMASI: Tek tarafli xG (PSV 2.81-0.90), kisir hucum (0.40) ve duvar savunmayi ele!
+            # v8.30 RADAR KG VAR KORUMASI: Tek tarafli xG (PSV 2.81-0.90), kisir hucum (0.40) ve duvar savunmayi ele!
             if (
                 m_prob < 0.53
                 or xg_home < 1.02
@@ -4157,7 +4160,7 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
     best_lean = best_live_lean if best_live_lean is not None else best_model_lean
 
     if best_lean is None:
-        # v8.29: Katı RADAR_MIN_ODDS (1.22) + kupa Alt yasagi korumali son care secici.
+        # v8.30: Katı RADAR_MIN_ODDS (1.22) + kupa Alt yasagi korumali son care secici.
         # Hicbir mantikli secenek >= 1.22 oran vermiyorsa @1.03/@1.14 olu oran basmak yerine Radardan cikar (None)!
         fb_cands = []
         btts_fb_ok = (
@@ -4421,11 +4424,11 @@ def _format_time_window(picks):
 
 def select_two_safe_coupons(safe_pool):
     """
-    v8.11 SAF KALITE ONCELIKLI KUPON SECICI:
-    - Saat yakinligi ugruna dusuk puanli mac one alinmaz; en yuksek kaliteli maclar
-      her zaman once SAĞLAM 1'e, kalan en iyiler SAĞLAM 2'ye yerlesir.
-    - Saat farki yalnizca birebir ayni kalite puaninda ufak esitlik bozucu ve kupon ici
-      kronolojik siralama icin kullanilir.
+    v8.30 SAF KALITE ONCELIKLI KUPON SECICI (Lig Basi Sinir YOK):
+    - Lig basi kupon siniri kaldirilmistir; ayni ligden 3+ kaliteli mac varsa hepsi girebilir.
+    - En yuksek kaliteli maclar once SAĞLAM 1'e, kalan en iyiler SAĞLAM 2'ye yerlesir.
+    - Kupon icinde once en fazla 2 ayni market (or. 2x 2.5 Ust) cesitliligi aranir,
+      yeterli cesit yoksa 3 ayni markete esnetilir.
     - Kalite tabaninin (MIN_SAFE2_SCORE) altindaki hicbir mac zorla kupona alinmaz.
     """
     seen_fids = set()
@@ -4452,25 +4455,12 @@ def select_two_safe_coupons(safe_pool):
             and p.get("score_rank", 0.0) >= MIN_SAFE1_SCORE
         )
 
-    def coupon_valid(idxs, strict_safe1, max_per_league_local=1, max_market_local=2):
-        lg_cnt = defaultdict(int)
+    def coupon_valid(idxs, strict_safe1, max_market_local=2):
         mk_cnt = defaultdict(int)
         for i in idxs:
             p = top_pool[i]
             if strict_safe1 and not is_s1_eligible(p):
                 return False
-            lid = p["league_id"]
-            # CL (2) & EL (3): limit yok | Konferans Ligi (848): max 3 | Yerel ligler: local cap
-            if lid in UEFA_UNLIMITED_LEAGUES:
-                pass
-            elif lid == UEFA_CONFERENCE_LEAGUE_ID:
-                lg_cnt[lid] += 1
-                if lg_cnt[lid] > MAX_UECL_GLOBAL_PICK:
-                    return False
-            else:
-                lg_cnt[lid] += 1
-                if lg_cnt[lid] > max_per_league_local:
-                    return False
             mk_cnt[p["pick_key"]] += 1
             if mk_cnt[p["pick_key"]] > max_market_local:
                 return False
@@ -4483,22 +4473,6 @@ def select_two_safe_coupons(safe_pool):
         tie_pen = _time_spread_penalty(grp) * 0.001
         return round(avg_sc, 4), -tie_pen
 
-    def global_league_ok(idxs_a, idxs_b):
-        lg_cnt = defaultdict(int)
-        for i in idxs_a:
-            lid = top_pool[i]["league_id"]
-            if lid not in UEFA_UNLIMITED_LEAGUES:
-                lg_cnt[lid] += 1
-        for i in idxs_b:
-            lid = top_pool[i]["league_id"]
-            if lid in UEFA_UNLIMITED_LEAGUES:
-                continue
-            lg_cnt[lid] += 1
-            cap = MAX_UECL_GLOBAL_PICK if lid == UEFA_CONFERENCE_LEAGUE_ID else MAX_PER_LEAGUE_PICK
-            if lg_cnt[lid] > cap:
-                return False
-        return True
-
     def finalize_group(idxs, coupon_tag):
         grp = []
         for i in idxs:
@@ -4510,7 +4484,7 @@ def select_two_safe_coupons(safe_pool):
 
     # 1) 6+ kaliteli aday varsa SAĞLAM 1 kalitesini kesin olarak maksimize eden 3+3 ciftini sec
     if n_pool >= (SAFE1_COUPON_SIZE + SAFE2_COUPON_SIZE):
-        for local_lg_cap, max_mk_cap in ((1, 2), (1, 3), (2, 2), (2, 3)):
+        for max_mk_cap in (2, 3):
             c1_list = []
             c2_list = []
             for comb in combinations(range(n_pool), SAFE1_COUPON_SIZE):
@@ -4518,9 +4492,9 @@ def select_two_safe_coupons(safe_pool):
                 for i in comb:
                     mask |= (1 << i)
                 avg_sc, tie_val = group_quality(comb)
-                if coupon_valid(comb, strict_safe1=True, max_per_league_local=local_lg_cap, max_market_local=max_mk_cap):
+                if coupon_valid(comb, strict_safe1=True, max_market_local=max_mk_cap):
                     c1_list.append((avg_sc, tie_val, mask, comb))
-                if coupon_valid(comb, strict_safe1=False, max_per_league_local=local_lg_cap, max_market_local=max_mk_cap):
+                if coupon_valid(comb, strict_safe1=False, max_market_local=max_mk_cap):
                     c2_list.append((avg_sc, tie_val, mask, comb))
 
             if c1_list and c2_list:
@@ -4534,9 +4508,6 @@ def select_two_safe_coupons(safe_pool):
                     for avg2, tie2, m2, comb2 in c2_list:
                         if (m1 & m2) != 0:
                             continue
-                        if not global_league_ok(comb1, comb2):
-                            continue
-                        # SAĞLAM 1 her zaman en yuksek ortalamali 3'lu olur; ardindan SAĞLAM 2 maksimize edilir
                         cand_key = (avg1, avg2, tie1 + tie2)
                         if best_key is None or cand_key > best_key:
                             best_key = cand_key
@@ -4547,17 +4518,16 @@ def select_two_safe_coupons(safe_pool):
                     return finalize_group(best_pair[0], "safe1"), finalize_group(best_pair[1], "safe2")
 
     # 2) Daha az kaliteli mac olan gunlerde (or. 1-5 mac) zorla doldurma YOK!
-    # Once SAĞLAM 1 icin en yuksek kaliteli (en fazla 3 mac) grubu sec
     s1_indices = [i for i in range(n_pool) if is_s1_eligible(top_pool[i])]
     chosen_s1 = ()
     if s1_indices:
         target1 = min(SAFE1_COUPON_SIZE, len(s1_indices))
         for k_try in range(target1, 0, -1):
-            for local_lg_cap, max_mk_cap in ((1, 2), (1, 3), (2, 2), (2, 3)):
+            for max_mk_cap in (2, 3):
                 best_c1 = None
                 best_k1 = None
                 for comb in combinations(s1_indices, k_try):
-                    if not coupon_valid(comb, strict_safe1=True, max_per_league_local=local_lg_cap, max_market_local=max_mk_cap):
+                    if not coupon_valid(comb, strict_safe1=True, max_market_local=max_mk_cap):
                         continue
                     k1 = group_quality(comb)
                     if best_k1 is None or k1 > best_k1:
@@ -4575,13 +4545,11 @@ def select_two_safe_coupons(safe_pool):
     if rem_indices:
         target2 = min(SAFE2_COUPON_SIZE, len(rem_indices))
         for k_try in range(target2, 0, -1):
-            for local_lg_cap, max_mk_cap in ((1, 2), (1, 3), (2, 2), (2, 3)):
+            for max_mk_cap in (2, 3):
                 best_c2 = None
                 best_k2 = None
                 for comb in combinations(rem_indices, k_try):
-                    if not coupon_valid(comb, strict_safe1=False, max_per_league_local=local_lg_cap, max_market_local=max_mk_cap):
-                        continue
-                    if not global_league_ok(chosen_s1, comb):
+                    if not coupon_valid(comb, strict_safe1=False, max_market_local=max_mk_cap):
                         continue
                     k2 = group_quality(comb)
                     if best_k2 is None or k2 > best_k2:
@@ -4598,12 +4566,9 @@ def select_two_safe_coupons(safe_pool):
 
 def select_btts_coupon(btts_pool, max_size=BTTS_COUPON_SIZE):
     """
-    Alternatif 4'lu KG Var Ozel Kuponu secici:
-    - Sadece 1.28-1.72 yasal oran bandinda piyasa onayi alan ve siki KG Var
-      kriterlerini gecen maclari alir (zorla 4 mac doldurma YOK!).
-    - SAĞLAM 1/2 ile kesisime izin verilir; rezerv takimlar da yalnizca bu
-      havuzda mantikli secimse yer alabilir.
-    - Saf kalite puani sirasiyla secer, kronolojik olarak sunar.
+    v8.30 Alternatif 4'lu KG Var Ozel Kuponu secici (Lig Basi Sinir YOK):
+    - Sadece 1.28-1.80 yasal oran bandinda piyasa onayi alan ve siki KG Var
+      kriterlerini gecen en yuksek kaliteli maclari saf puan sirasiyla alir.
     """
     seen_fids = set()
     qualified = []
@@ -4620,43 +4585,10 @@ def select_btts_coupon(btts_pool, max_size=BTTS_COUPON_SIZE):
         return []
 
     chosen = []
-    lg_cnt = defaultdict(int)
-    # 1. tur: yerel lig basi en fazla 2 mac (UEFA CL/EL limitsiz, Konferans max 3)
-    for item in qualified:
-        if len(chosen) >= max_size:
-            break
-        lid = item["league_id"]
-        if lid in UEFA_UNLIMITED_LEAGUES:
-            cap = max_size
-        elif lid == UEFA_CONFERENCE_LEAGUE_ID:
-            cap = MAX_UECL_GLOBAL_PICK
-        else:
-            cap = 2
-        if lg_cnt[lid] >= cap:
-            continue
-        lg_cnt[lid] += 1
+    for item in qualified[:max_size]:
         c = dict(item)
         c["coupon_type"] = "btts"
         chosen.append(c)
-
-    # 2. tur: yeterli farkli lig yoksa kaliteli yerel lig adaylarindan 3. maca esne
-    if len(chosen) < max_size:
-        chosen_fids = {x["fixture_id"] for x in chosen}
-        for item in qualified:
-            if len(chosen) >= max_size:
-                break
-            if item["fixture_id"] in chosen_fids:
-                continue
-            lid = item["league_id"]
-            if lid == UEFA_CONFERENCE_LEAGUE_ID and lg_cnt[lid] >= MAX_UECL_GLOBAL_PICK:
-                continue
-            if lid not in UEFA_UNLIMITED_LEAGUES and lg_cnt[lid] >= 3:
-                continue
-            lg_cnt[lid] += 1
-            chosen_fids.add(item["fixture_id"])
-            c = dict(item)
-            c["coupon_type"] = "btts"
-            chosen.append(c)
 
     chosen.sort(key=_kickoff_minutes)
     return chosen
@@ -5025,7 +4957,7 @@ def run_pipeline():
         grade_all_pending_supabase(today_iso, api_key)
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.29 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.30 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -5319,7 +5251,7 @@ def run_pipeline():
 
             lid = (fx.get("league") or {}).get("id")
             if fid in filtered_fids:
-                reason = "Konferans Ligi 3 maç sınırı dışında kaldı" if lid == UEFA_CONFERENCE_LEAGUE_ID else "İlk 6 kupon sıralamasının dışında kaldı"
+                reason = "İlk 6 kupon sıralamasının dışında kaldı"
             else:
                 reason = reject_reason_map.get(fid) or "Sıkı piyasa/kalite kriterlerini geçemedi"
 
@@ -5460,7 +5392,7 @@ def run_pipeline():
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam + KG4 Motor v8.29 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam + KG4 Motor v8.30 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
