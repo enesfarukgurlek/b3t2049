@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.30 - 38 Genis Bahis Marketi (IY/Yari Kazanir/2-3 Gol/Takim Gol/Kombine) + Otomatik Supabase Karneleme + Bulten Koruma + Genisletilmis Lig Radari (Hollanda/Portekiz/2.Ligler + Avrupa Saglam Adaylari) + Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v8.31 - 38 Genis Bahis Marketi (IY/Yari Kazanir/2-3 Gol/Takim Gol/Kombine) + Otomatik Supabase Karneleme + Bulten Koruma + Genisletilmis Lig Radari (Hollanda/Portekiz/2.Ligler + Avrupa Saglam Adaylari) + Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -52,10 +52,10 @@ SAFE2_COUPON_SIZE = 3
 BTTS_COUPON_SIZE = 4
 SCORECARD_START_DATE = "2026-12-06"
 
-# Saat siniri: 11:00 - 23:15 TR (Erken Avrupa ogle maclari dahil, gece yarisi / Amerika maclarini eler)
+# Saat siniri: 11:00 - 23:45 TR (Erken ogle maclari ve 23:30 Portekiz maclari dahil, gece yarisi / Amerika maclarini eler)
 MIN_KICKOFF_HOUR_TR = 11
 MAX_KICKOFF_HOUR_TR = 23
-MAX_KICKOFF_MIN_TR = 15
+MAX_KICKOFF_MIN_TR = 45
 
 # 1. ONCELIK: Turkiye & Avrupa 1. Ligleri + UEFA Kupalari
 TR_EU_TIER1_LEAGUES = {
@@ -90,6 +90,7 @@ TR_EU_TIER2_LEAGUES = {
     307: 83,   # Saudi Pro League
     40: 82,    # England Championship
     41: 80,    # England League One
+    42: 78,    # England League Two
     89: 80,    # Netherlands Eerste Divisie (Hollanda 1. Lig)
     79: 79,    # Germany 2. Bundesliga
     136: 79,   # Italy Serie B
@@ -256,6 +257,7 @@ RADAR_FEATURED_LEAGUES = {
     204: 89,   # Turkiye 1. Lig
     40: 88,    # England Championship
     41: 86,    # England League One
+    42: 85,    # England League Two
     79: 87,    # Germany 2. Bundesliga
     136: 87,   # Italy Serie B
     141: 87,   # Spain La Liga 2
@@ -272,7 +274,7 @@ RADAR_FEATURED_LEAGUES = {
 }
 
 # 2. Lig Radar havuzu (hafta sonu 25+ maclik yigilmada diger Avrupa 1. liglerini ezmemesi icin dengeli kademede taranir)
-RADAR_TIER2_FEATURED = {204, 40, 41, 79, 136, 141, 307}
+RADAR_TIER2_FEATURED = {204, 40, 41, 42, 79, 136, 141, 307}
 MAX_EU_CANDIDATES_IN_RADAR = 8
 
 # Deplasman taraf bahislerinin (X2, MS 2, Dep 1.5 Ust, MS 2 & 1.5 Ust) YASAKLI oldugu ligler:
@@ -293,7 +295,7 @@ DEFAULT_MAX_CANDIDATES = 68    # Tam 100 kotada ~68 mac (Genisletilmis Radar + A
 MAX_PER_LEAGUE_SCAN = 3
 DEFAULT_MAX_ODDS_CHECK = 12
 MAX_INJURY_PRECHECK = 10       # Son 6 secilmeden ONCE sakatlik kontrolu yapilacak finalist sayisi
-MAX_PER_LEAGUE_PICK = None     # v8.30: Lig basi kupon siniri kaldirildi (saf kalite oncelikli)
+MAX_PER_LEAGUE_PICK = None     # v8.31: Lig basi kupon siniri kaldirildi (saf kalite oncelikli)
 
 # Yasal Bahis (Iddaa) Marj Kalibrasyonu
 IDDAA_GLOBAL_MULTIPLIER = 0.91
@@ -306,7 +308,7 @@ SAFE_MAX_ODDS = 1.60
 SAFE_SWEET_MIN = 1.20
 SAFE_SWEET_MAX = 1.50
 COMBO25_MAX_ODDS = 1.72           # MS 1/2 & 2.5 Ust kombine marketi tavan orani
-RADAR_MIN_ODDS = 1.22             # v8.30: Radar ekraninda <1.22 olu oran (1.14 1.5 Ust / 1.17 1X) yasagi
+RADAR_MIN_ODDS = 1.22             # v8.31: Radar ekraninda <1.22 olu oran (1.14 1.5 Ust / 1.17 1X) yasagi
 
 # KG Var (BTTS) Ozel Yasal Oran Bandi (Yasal Iddaa'da 1.28-1.80 bandinda guclu KG Var maclari)
 BTTS_MIN_ODDS = 1.28
@@ -655,6 +657,25 @@ _TEAM_ALIASES = {
     "mansfield town": "mansfield",
     "burton albion": "burton",
     "l orient": "leyton orient",
+    # Ingiltere League Two (Iddaa / Nesine kisaltmalari)
+    "mk dons": "milton keynes dons",
+    "m k dons": "milton keynes dons",
+    "milton keynes": "milton keynes dons",
+    "afc wimbledon": "wimbledon",
+    "crewe alexandra": "crewe",
+    "grimsby town": "grimsby",
+    "swindon town": "swindon",
+    "cheltenham town": "cheltenham",
+    "colchester united": "colchester",
+    "carlisle united": "carlisle",
+    "tranmere rovers": "tranmere",
+    "bradford city": "bradford",
+    "salford city": "salford",
+    "harrogate town": "harrogate",
+    "fleetwood town": "fleetwood",
+    "accrington stanley": "accrington",
+    "doncaster rovers": "doncaster",
+    "newport county": "newport",
 }
 
 _TOKEN_EXPANSIONS = {
@@ -2597,7 +2618,7 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
     blowout_any = (h_prof["max_match_goals"] >= 5 or a_prof["max_match_goals"] >= 5)
 
     # =========================================================================
-    # 1) 3.5 ALT (v8.30: Siki xG <= 2.45 + Patlama + Savunma Korumasi)
+    # 1) 3.5 ALT (v8.31: Siki xG <= 2.45 + Patlama + Savunma Korumasi)
     # =========================================================================
     if (
         league_id not in HIGH_TEMPO_NO_UNDER_LEAGUES
@@ -2632,7 +2653,7 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None):
             })
 
     # =========================================================================
-    # 2) 1.5 UST (v8.30: 0-0 / Beraberlik Serisi & Kontrollu Lig Korumali!)
+    # 2) 1.5 UST (v8.31: 0-0 / Beraberlik Serisi & Kontrollu Lig Korumali!)
     # =========================================================================
     is_ctrl_lg = league_id in CONTROLLED_UNDER_LEAGUES
     o15_min_prob = 0.79 if is_ctrl_lg else 0.75
@@ -3406,21 +3427,32 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
     raw_delta = angle["pre_score"] - (model_prob * 100.0) - pre_tv_in_angle - (8.0 if (is_btts or is_combo_tight) else (4.0 if is_combo_u45 else 0.0))
     profile_delta = max(-8.0, min(8.0, raw_delta * 0.45))
     sweet_bonus = 5.0 if (sweet_min <= odd <= sweet_max) else 0.0
+    is_btts_coupon_pool = (min_score_floor is not None and min_score_floor <= MIN_BTTS_COUPON_SCORE)
     btts_parity_bonus = 0.0
     if is_btts and src == "piyasa":
-        if consensus_prob >= 0.62:
-            btts_parity_bonus = 5.5
-        elif consensus_prob >= 0.58:
-            btts_parity_bonus = 4.0
+        if is_btts_coupon_pool:
+            # KG Ozel (4'lu) havuzunda mevcut adil denge korunur
+            if consensus_prob >= 0.62:
+                btts_parity_bonus = 5.5
+            elif consensus_prob >= 0.58:
+                btts_parity_bonus = 4.0
+            else:
+                btts_parity_bonus = 2.5
         else:
-            btts_parity_bonus = 2.5
+            # v8.31: Resmi Saglam havuzunda KG Var'in yapay bonusla 1. lig/yuksek olasilikli maclari ezmesini engelle
+            if consensus_prob >= 0.65:
+                btts_parity_bonus = 2.0
+            elif consensus_prob >= 0.61:
+                btts_parity_bonus = 1.0
+            else:
+                btts_parity_bonus = 0.0
     elif is_combo_tight and src == "piyasa":
         btts_parity_bonus = 6.0 if consensus_prob >= 0.58 else 4.0
     elif is_combo_u45 and src == "piyasa":
         btts_parity_bonus = 4.0 if consensus_prob >= 0.62 else 2.5
 
-    # KG Var ozel havuzunda ve Buyuk Yerel Kupalarda 2. lig cezasi 0; diger 2. liglerde -2.0
-    if is_btts:
+    # KG Ozel (4'lu) havuzunda 2. lig cezasi 0; Resmi Saglam havuzunda 2. ligler standart -2.0 alir
+    if is_btts and is_btts_coupon_pool:
         tier_bonus = 2.0 if match_info.get("is_tier1") else 0.0
     else:
         tier_bonus = 2.5 if match_info.get("is_tier1") else (0.0 if is_maj_cup else -2.0)
@@ -3439,6 +3471,9 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
     out["consensus_prob"] = round(consensus_prob, 3)
     out["confidence"] = confidence
     out["final_score"] = final_score
+    # v8.31 SAGLAM 1 KG VAR KILIDI: 2. lig KG Var veya uzlasma < %63 ise Saglam 1'e giremez (en fazla Saglam 2 / KG Ozel)
+    if is_btts and (not is_btts_coupon_pool) and ((not match_info.get("is_tier1")) or consensus_prob < 0.63):
+        out["ban_safe1"] = True
     return out
 
 
@@ -3949,7 +3984,7 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
     o_msx = market_odds_dict.get("msx") if market_odds_dict else None
     o_ms2 = market_odds_dict.get("ms2") if market_odds_dict else None
     has_full_1x2 = (o_ms1 is not None and o_msx is not None and o_ms2 is not None)
-    # v8.30 YEREL KUPA AMATOR MAC KORUMASI: Canli 1-X-2 orani acilmamis kupa maclarini (or. Castanet-Marseille, Sable-Rennes) Radardan cikar!
+    # v8.31 YEREL KUPA AMATOR MAC KORUMASI: Canli 1-X-2 orani acilmamis kupa maclarini (or. Castanet-Marseille, Sable-Rennes) Radardan cikar!
     if is_dom_cup_r and (not market_odds_dict or not has_full_1x2):
         return None
     h_rec_losses = home_form_arr.count("M")
@@ -4032,17 +4067,18 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
                 or (h_fts_r is not None and a_fts_r is not None and h_fts_r >= 0.32 and a_fts_r >= 0.32)
             ):
                 continue
-        elif pk == "over25" and (m_prob < 0.55 or total_xg < 2.65):
+        elif pk == "over25" and (m_prob < 0.58 or total_xg < 2.80):
             continue
         elif pk == "btts_yes":
-            # v8.30 RADAR KG VAR KORUMASI: Tek tarafli xG (PSV 2.81-0.90), kisir hucum (0.40) ve duvar savunmayi ele!
+            # v8.31 RADAR KG VAR KORUMASI: Tek tarafli xG, kisir hucum (<0.85/0.80), olu form (<%35) ve duvar savunmayi ele!
             if (
                 m_prob < 0.53
                 or xg_home < 1.02
                 or xg_away < 0.95
                 or total_xg < 2.35
-                or h_l5_gf < 0.70
-                or a_l5_gf < 0.65
+                or h_l5_gf < 0.85
+                or a_l5_gf < 0.80
+                or max(h_form_pct, a_form_pct) < 35
                 or (h_cs_r is not None and h_cs_r > 0.45)
                 or (a_cs_r is not None and a_cs_r > 0.45)
                 or (h_fts_r is not None and h_fts_r > 0.50)
@@ -4160,18 +4196,19 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
     best_lean = best_live_lean if best_live_lean is not None else best_model_lean
 
     if best_lean is None:
-        # v8.30: Katı RADAR_MIN_ODDS (1.22) + kupa Alt yasagi korumali son care secici.
+        # v8.31: Katı RADAR_MIN_ODDS (1.22) + kupa Alt yasagi korumali son care secici.
         # Hicbir mantikli secenek >= 1.22 oran vermiyorsa @1.03/@1.14 olu oran basmak yerine Radardan cikar (None)!
         fb_cands = []
         btts_fb_ok = (
             total_xg >= 2.45 and xg_home >= 1.02 and xg_away >= 0.95 and poiss["btts_yes"] >= 0.53
-            and h_l5_gf >= 0.70 and a_l5_gf >= 0.65
+            and h_l5_gf >= 0.85 and a_l5_gf >= 0.80
+            and max(h_form_pct, a_form_pct) >= 35
             and (h_cs_r is None or h_cs_r <= 0.45) and (a_cs_r is None or a_cs_r <= 0.45)
             and (h_fts_r is None or h_fts_r <= 0.50) and (a_fts_r is None or a_fts_r <= 0.50)
         )
         if btts_fb_ok:
             fb_cands.append(("btts_yes", "KG Var", poiss["btts_yes"]))
-        if total_xg >= 2.55 and poiss["over25"] >= 0.52:
+        if total_xg >= 2.80 and poiss["over25"] >= 0.58:
             fb_cands.append(("over25", "2.5 Üst", poiss["over25"]))
         if allow_under and total_xg <= 2.25 and poiss["under25"] >= 0.55:
             fb_cands.append(("under25", "2.5 Alt", poiss["under25"]))
@@ -4424,7 +4461,7 @@ def _format_time_window(picks):
 
 def select_two_safe_coupons(safe_pool):
     """
-    v8.30 SAF KALITE ONCELIKLI KUPON SECICI (Lig Basi Sinir YOK):
+    v8.31 SAF KALITE ONCELIKLI KUPON SECICI (Lig Basi Sinir YOK):
     - Lig basi kupon siniri kaldirilmistir; ayni ligden 3+ kaliteli mac varsa hepsi girebilir.
     - En yuksek kaliteli maclar once SAĞLAM 1'e, kalan en iyiler SAĞLAM 2'ye yerlesir.
     - Kupon icinde once en fazla 2 ayni market (or. 2x 2.5 Ust) cesitliligi aranir,
@@ -4566,7 +4603,7 @@ def select_two_safe_coupons(safe_pool):
 
 def select_btts_coupon(btts_pool, max_size=BTTS_COUPON_SIZE):
     """
-    v8.30 Alternatif 4'lu KG Var Ozel Kuponu secici (Lig Basi Sinir YOK):
+    v8.31 Alternatif 4'lu KG Var Ozel Kuponu secici (Lig Basi Sinir YOK):
     - Sadece 1.28-1.80 yasal oran bandinda piyasa onayi alan ve siki KG Var
       kriterlerini gecen en yuksek kaliteli maclari saf puan sirasiyla alir.
     """
@@ -4957,7 +4994,7 @@ def run_pipeline():
         grade_all_pending_supabase(today_iso, api_key)
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.30 (TR/Avrupa <=23:15 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v8.31 (TR/Avrupa <=23:45 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -5044,7 +5081,7 @@ def run_pipeline():
 
     candidates, used_emergency = select_diverse_candidates(upcoming, today_iso, max_cands, MAX_PER_LEAGUE_SCAN)
     scanned_leagues = sorted(set((f.get("league") or {}).get("name", "?") for f in candidates))
-    region_lbl = "Acil Yedek Dahil" if used_emergency else "TR & Avrupa <=23:15"
+    region_lbl = "Acil Yedek Dahil" if used_emergency else "TR & Avrupa <=23:45"
     print(f"[BILGI] {len(upcoming)} baslamamis mac bulundu ({region_lbl}). {len(scanned_leagues)} ligden {len(candidates)} mac taraniyor...")
 
     # 5. Adaylar icin /predictions cek (dakikalik 10 istek limiti korumali!)
@@ -5392,7 +5429,7 @@ def run_pipeline():
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam + KG4 Motor v8.30 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam + KG4 Motor v8.31 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
