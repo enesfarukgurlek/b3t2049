@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v9.1 - 38 Genis Bahis Marketi (IY/Yari Kazanir/2-3 Gol/Takim Gol/Kombine) + Otomatik Supabase Karneleme + Bulten Koruma + Genisletilmis Lig Radari (Hollanda/Portekiz/2.Ligler + Avrupa Saglam Adaylari) + Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v9.2 - 38 Genis Bahis Marketi (IY/Yari Kazanir/2-3 Gol/Takim Gol/Kombine) + Otomatik Supabase Karneleme + Bulten Koruma + Genisletilmis Lig Radari (Hollanda/Portekiz/2.Ligler + Avrupa Saglam Adaylari) + Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -317,7 +317,7 @@ RADAR_FEATURED_LEAGUES = {
 # 2. Lig Radar havuzu (hafta sonu 25+ maclik yigilmada diger Avrupa 1. liglerini ezmemesi icin dengeli kademede taranir)
 RADAR_TIER2_FEATURED = {204, 40, 41, 42, 79, 136, 141, 307}
 MAX_EU_CANDIDATES_IN_RADAR = 8
-MIN_RADAR_TARGET = 15          # v9.1: Dar gunlerde bile Radarda en az 15 mac hedefi (0 ekstra kredi)
+MIN_RADAR_TARGET = 15          # v9.2: Dar gunlerde bile Radarda en az 15 mac hedefi (0 ekstra kredi)
 
 # Deplasman taraf bahislerinin (X2, MS 2, Dep 1.5 Ust, MS 2 & 1.5 Ust) YASAKLI oldugu ligler:
 # Tum 2. ligler (TFF 1. Lig dahil), Konferans Ligi (848), ulusal kupalar, Balkan ligleri ve acil yedek ligler
@@ -338,7 +338,7 @@ DEFAULT_MAX_CANDIDATES = 68    # Tam 100 kotada ~68 mac (Genisletilmis Radar + A
 MAX_PER_LEAGUE_SCAN = 3
 DEFAULT_MAX_ODDS_CHECK = 12
 MAX_INJURY_PRECHECK = 10       # Son 6 secilmeden ONCE sakatlik kontrolu yapilacak finalist sayisi
-MAX_PER_LEAGUE_PICK = None     # v9.1: Lig basi kupon siniri kaldirildi (saf kalite oncelikli)
+MAX_PER_LEAGUE_PICK = None     # v9.2: Lig basi kupon siniri kaldirildi (saf kalite oncelikli)
 
 # Yasal Bahis (Iddaa) Marj Kalibrasyonu
 IDDAA_GLOBAL_MULTIPLIER = 0.91
@@ -351,8 +351,8 @@ SAFE_MAX_ODDS = 1.60
 SAFE_SWEET_MIN = 1.20
 SAFE_SWEET_MAX = 1.50
 COMBO25_MAX_ODDS = 1.72           # MS 1/2 & 2.5 Ust kombine marketi tavan orani
-RADAR_MIN_ODDS = 1.22             # v9.1: Radar ekraninda <1.22 olu oran (1.14 1.5 Ust / 1.17 1X) yasagi
-SIM_RUNS = 5000                   # v9.1: Mac basi 5.000 iki-yarili oyun-durumu + Dixon-Coles simulasyonu
+RADAR_MIN_ODDS = 1.22             # v9.2: Radar ekraninda <1.22 olu oran (1.14 1.5 Ust / 1.17 1X) yasagi
+SIM_RUNS = 5000                   # v9.2: Mac basi 5.000 iki-yarili oyun-durumu + Dixon-Coles simulasyonu
 
 # KG Var (BTTS) Ozel Yasal Oran Bandi (Yasal Iddaa'da 1.28-1.80 bandinda guclu KG Var maclari)
 BTTS_MIN_ODDS = 1.28
@@ -363,6 +363,7 @@ BTTS_MIN_MARKET_TRUE_PROB = 0.47
 
 # Piyasa Uyum Kilidi (Anti-Tuzak & Siki Kalite Tabani)
 MAX_MODEL_OVERCONFIDENCE = 0.13
+MAX_MARKET_FAV_OVERHYPE = 0.11    # v9.2: Taraf bahislerinde (MS 1/2) piyasa simülasyondan >%11 şişikse favori tuzağını ele
 UEFA_MARKET_WEIGHT = 0.68         # Tum UEFA maclarinda (CL/EL/ECL) %68 piyasa - %32 model agirligi
 UEFA_MAX_MODEL_OVERCONFIDENCE = 0.10  # 5-6 maclik kucuk UEFA ornekleminde modelin piyasadan fazla sapmasini engeller
 MIN_MARKET_TRUE_PROB = 0.54
@@ -2383,7 +2384,7 @@ def compute_poisson_markets(lam_home, lam_away, max_goals=6):
 
 
 # =============================================================================
-# v9.1 DERIN MAC SIMULASYON MOTORU (5.000 Senaryo: Piyasa Cipali + Dixon-Coles + Oyun Durumu)
+# v9.2 DERIN MAC SIMULASYON MOTORU (5.000 Senaryo: Piyasa Cipali + Dixon-Coles + Oyun Durumu)
 # =============================================================================
 def _build_poisson_cdf(lam, max_k=7):
     lam = max(0.05, min(4.5, lam))
@@ -2462,7 +2463,7 @@ def extract_market_implied_lambdas(market_odds_dict):
 
 def compute_calibrated_lambdas(raw_xg_h, raw_xg_a, league_id, is_dom_cup, h_prof, a_prof, market_odds_dict=None, h_inj_cnt=0, a_inj_cnt=0):
     """
-    v9.1 Ortalamaya Donuslu (Mean-Regressed) + Piyasa Cipali + Sakatlik Indirimli xG Motoru:
+    v9.2 Ortalamaya Donuslu (Mean-Regressed) + Piyasa Cipali + Sakatlik Indirimli xG Motoru:
     1) 5 maclik sicak serilerin xG'yi 3.70+ sisirmesini engellemek icin lig tabanina %28 geri ceker.
     2) Clean-sheet / failed-to-score profiliyle ince ayar yapar.
     3) Canli Iddaa/Nesine 1-X-2 + Alt/Ust varsa piyasa guc dengesiyle (%50 yerel / %65 UEFA-Kupa) harmanlar.
@@ -2578,7 +2579,7 @@ def compute_modal_support(pick_key, top5_scores):
 
 def simulate_match_monte_carlo(lam_h, lam_a, seed=42, league_id=None, h_cs=None, a_cs=None, n_sims=SIM_RUNS):
     """
-    v9.1 Iki Yarili Oyun-Durumu + Tempo Dagilimli + Dixon-Coles Monte Carlo Mac Simulatoru:
+    v9.2 Iki Yarili Oyun-Durumu + Tempo Dagilimli + Dixon-Coles Monte Carlo Mac Simulatoru:
     - Her maci deterministik olarak 5.000 kez oynatir (1. yari -> devre skoru tepkisi -> 2. yari).
     - 0-0 kilitlenme, 1-0 skor koruma, 2+ farkta tempo dusurme ve acik tempo rejimlerini modeller.
     - En cok tekrar eden ilk 5 skoru (modal senaryolar) ve her marketin gerceklesme yuzdesini doner.
@@ -2930,7 +2931,7 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None, mark
     raw_xg_home = max(0.28, raw_xg_home * (1.0 + form_edge))
     raw_xg_away = max(0.24, raw_xg_away * (1.0 - form_edge))
 
-    # v9.1: Ortalamaya donuslu + canli piyasa cipali xG + 5.000 oyun-durumu simulasyonu!
+    # v9.2: Ortalamaya donuslu + canli piyasa cipali xG + 5.000 oyun-durumu simulasyonu!
     xg_home, xg_away = compute_calibrated_lambdas(
         raw_xg_home, raw_xg_away, league_id, is_dom_cup, h_prof, a_prof, market_odds_dict=market_odds_dict
     )
@@ -3077,7 +3078,7 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None, mark
     blowout_any = (h_prof["max_match_goals"] >= 5 or a_prof["max_match_goals"] >= 5)
 
     # =========================================================================
-    # 1) 3.5 ALT (v9.1: Siki xG <= 2.45 + Patlama + Savunma Korumasi)
+    # 1) 3.5 ALT (v9.2: Siki xG <= 2.45 + Patlama + Savunma Korumasi)
     # =========================================================================
     if (
         league_id not in HIGH_TEMPO_NO_UNDER_LEAGUES
@@ -3112,7 +3113,7 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None, mark
             })
 
     # =========================================================================
-    # 2) 1.5 UST (v9.1: 0-0 / Beraberlik Serisi & Kontrollu Lig Korumali!)
+    # 2) 1.5 UST (v9.2: 0-0 / Beraberlik Serisi & Kontrollu Lig Korumali!)
     # =========================================================================
     is_ctrl_lg = league_id in CONTROLLED_UNDER_LEAGUES
     o15_min_prob = 0.79 if is_ctrl_lg else 0.75
@@ -3148,7 +3149,7 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None, mark
             })
 
     # =========================================================================
-    # 2b) 2.5 UST (v9.1: Modal Skor Destekli — Ilk 5 tekrar eden skorda en az 2 tane 3+ gol!)
+    # 2b) 2.5 UST (v9.2: Modal Skor Destekli — Ilk 5 tekrar eden skorda en az 2 tane 3+ gol!)
     # =========================================================================
     o25_m5, _, _ = compute_modal_support("over25", top5_scores)
     if (
@@ -3873,6 +3874,9 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
             return None
         if (model_prob - market_prob) > max_overconf:
             return None
+        # v9.2 SISIK FAVORI KORUMASI: Piyasa MS 1/2'yi asiri dusuk oranla sisirirken simulasyon inanmiyorsa (>%11 fark) ele!
+        if pk in ("ms1", "ms2") and (market_prob - model_prob) > MAX_MARKET_FAV_OVERHYPE:
+            return None
 
         consensus_prob = (mkt_weight * market_prob) + (mdl_weight * model_prob)
         gap = abs(model_prob - market_prob)
@@ -3883,6 +3887,8 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
         if anchored_mkt_prob is None or anchored_mkt_prob < min_mkt_p:
             return None
         if (model_prob - anchored_mkt_prob) > max_overconf:
+            return None
+        if pk in ("ms1", "ms2") and (anchored_mkt_prob - model_prob) > MAX_MARKET_FAV_OVERHYPE:
             return None
 
         consensus_prob = (mkt_weight * anchored_mkt_prob) + (mdl_weight * model_prob)
@@ -3927,7 +3933,7 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
             else:
                 btts_parity_bonus = 2.5
         else:
-            # v9.1: Resmi Saglam havuzunda KG Var'in yapay bonusla 1. lig/yuksek olasilikli maclari ezmesini engelle
+            # v9.2: Resmi Saglam havuzunda KG Var'in yapay bonusla 1. lig/yuksek olasilikli maclari ezmesini engelle
             if consensus_prob >= 0.65:
                 btts_parity_bonus = 2.0
             elif consensus_prob >= 0.61:
@@ -3946,7 +3952,7 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
         tier_bonus = 2.5 if match_info.get("is_tier1") else (0.0 if is_maj_cup else -2.0)
     vol_pen = -4.0 if match_info.get("is_volatile") else 0.0
 
-    # v9.1 Modal Skor Desteği & Kontrol İstikrarı Bonusu
+    # v9.2 Modal Skor Desteği & Kontrol İstikrarı Bonusu
     modal_bonus = 0.0
     if m_hits >= 4:
         modal_bonus = 3.0
@@ -3968,7 +3974,7 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
     out["consensus_prob"] = round(consensus_prob, 3)
     out["confidence"] = confidence
     out["final_score"] = final_score
-    # v9.1 SAGLAM 1 KONTROL KILITLERI:
+    # v9.2 SAGLAM 1 KONTROL KILITLERI:
     # 1) 2. lig KG Var veya uzlasma < %64 ise Saglam 1 disi
     if is_btts and (not is_btts_coupon_pool) and ((not match_info.get("is_tier1")) or consensus_prob < 0.64):
         out["ban_safe1"] = True
@@ -4083,6 +4089,8 @@ def _diagnose_market_stage_for_angle(ang, lid, market_odds_dict, poiss_probs_map
     diff = ang["prob"] - mkt_p
     if diff > max_overconf:
         return f"{lbl}: Model–Piyasa sapması %{int(round(diff*100))} (> %{int(round(max_overconf*100))} kilidi)"
+    if pk in ("ms1", "ms2") and (mkt_p - ang["prob"]) > MAX_MARKET_FAV_OVERHYPE:
+        return f"{lbl}: Şişik favori koruması — piyasa %{int(round(mkt_p*100))} vs simülasyon %{int(round(ang['prob']*100))}"
 
     cons = (mkt_weight * mkt_p) + (mdl_weight * ang["prob"])
     min_cons = MIN_BTTS_CONSENSUS_PROB if is_btts else (0.52 if is_combo_tight else (0.58 if is_combo_u45 else (0.74 if pk in ("over15", "under35") else MIN_CONSENSUS_PROB)))
@@ -4500,7 +4508,7 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
     o_msx = market_odds_dict.get("msx") if market_odds_dict else None
     o_ms2 = market_odds_dict.get("ms2") if market_odds_dict else None
     has_full_1x2 = (o_ms1 is not None and o_msx is not None and o_ms2 is not None)
-    # v9.1 YEREL KUPA AMATOR MAC KORUMASI: Canli 1-X-2 orani acilmamis kupa maclarini (or. Castanet-Marseille, Sable-Rennes) Radardan cikar!
+    # v9.2 YEREL KUPA AMATOR MAC KORUMASI: Canli 1-X-2 orani acilmamis kupa maclarini (or. Castanet-Marseille, Sable-Rennes) Radardan cikar!
     if is_dom_cup_r and (not market_odds_dict or not has_full_1x2):
         return None
     h_rec_losses = home_form_arr.count("M")
@@ -4586,7 +4594,7 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
         elif pk == "over25" and (m_prob < 0.58 or total_xg < 2.80):
             continue
         elif pk == "btts_yes":
-            # v9.1 RADAR KG VAR KORUMASI: Tek tarafli xG, kisir hucum (<0.85/0.80), olu form (<%35) ve duvar savunmayi ele!
+            # v9.2 RADAR KG VAR KORUMASI: Tek tarafli xG, kisir hucum (<0.85/0.80), olu form (<%35) ve duvar savunmayi ele!
             if (
                 m_prob < 0.53
                 or xg_home < 1.02
@@ -4714,7 +4722,7 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
     best_lean = best_live_lean if best_live_lean is not None else best_model_lean
 
     if best_lean is None:
-        # v9.1: Katı RADAR_MIN_ODDS (1.22) + kupa Alt yasagi korumali son care secici.
+        # v9.2: Katı RADAR_MIN_ODDS (1.22) + kupa Alt yasagi korumali son care secici.
         # Hicbir mantikli secenek >= 1.22 oran vermiyorsa @1.03/@1.14 olu oran basmak yerine Radardan cikar (None)!
         fb_cands = []
         btts_fb_ok = (
@@ -4751,11 +4759,28 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
             }
             break
 
-    # v9.1 RADAR TAM GORUNURLUK: Normal lig maclari olu bolgede kalip kaybolmasin!
-    # En yuksek simulasyon destekli canli piyasa secenegini (>=1.15) veya en olasi yonunu goster.
+    # v9.2 RADAR TAM GORUNURLUK: Normal lig maclari olu bolgede kalip kaybolmasin!
+    # Yuksek xG / yuksek H2H maclarinda (or. Tamworth 2.85 xG, H2H 3.8) 3.5 Alt / 2.5 Alt yasakli!
     if best_lean is None:
         if is_dom_cup_r:
             return None
+        h2h_high_goals = (h2h_count >= 3 and h2h_avg_goals is not None and h2h_avg_goals >= 3.40)
+        grace_u35_ok = (
+            allow_under
+            and total_xg <= 2.65
+            and not h2h_high_goals
+            and h_l5_tot_r <= 3.50
+            and a_l5_tot_r <= 3.50
+            and h2h_over35 <= 1
+        )
+        grace_u25_ok = (
+            allow_under
+            and total_xg <= 2.35
+            and not h2h_high_goals
+            and h_l5_tot_r <= 3.15
+            and a_l5_tot_r <= 3.15
+            and h2h_over35 == 0
+        )
         grace_cands = []
         for g_pk, g_lbl, g_prob in (
             ("dc1x", "1X Çifte Şans", poiss["dc1x"]),
@@ -4770,7 +4795,9 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
         ):
             if g_pk in ("dcx2", "ms2") and not allow_away:
                 continue
-            if g_pk in ("under35", "under25") and not allow_under:
+            if g_pk == "under35" and not grace_u35_ok:
+                continue
+            if g_pk == "under25" and not grace_u25_ok:
                 continue
             if g_pk in ("dc1x", "dcx2") and not has_full_1x2:
                 continue
@@ -4778,6 +4805,8 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
             real_g = (market_odds_dict or {}).get(g_pk)
             if real_g is not None and real_g >= 1.15:
                 mkt_p_g = min(0.95, IDDAA_PAYOUT_FOR_IMPLIED / real_g)
+                if g_pk in ("ms1", "ms2") and (mkt_p_g - g_prob) > MAX_MARKET_FAV_OVERHYPE:
+                    continue
                 cons_g = (r_mkt_w * mkt_p_g) + ((1.0 - r_mkt_w) * g_prob)
                 if abs(mkt_p_g - g_prob) <= 0.22:
                     grace_cands.append((cons_g * 100.0 + g_mh5 * 1.5, g_pk, g_lbl, real_g, "piyasa", cons_g))
@@ -4791,14 +4820,15 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
                 "score": 48.0,
             }
         else:
-            # Son care model egilimi (en yuksek simulasyon destekli secenek)
+            # Son care model egilimi (en yuksek simulasyon destekli secenek — yuksek xG'de 3.5 Alt kapali!)
             fallback_pool = [
                 ("over15", "1.5 Üst", poiss["over15"]),
-                ("under35", "3.5 Alt", poiss["under35"]),
                 ("dc1x", "1X Çifte Şans", poiss["dc1x"]),
                 ("btts_yes", "KG Var", poiss["btts_yes"]),
                 ("over25", "2.5 Üst", poiss["over25"]),
             ]
+            if grace_u35_ok:
+                fallback_pool.append(("under35", "3.5 Alt", poiss["under35"]))
             best_m = max(fallback_pool, key=lambda x: (compute_modal_support(x[0], r_top5_scores)[0], x[2]))
             best_lean = {
                 "pick": best_m[1], "pick_key": best_m[0],
@@ -4945,7 +4975,7 @@ def apply_preselection_injury_filter(pick_obj, inj_resp):
     a_cnt = len(away_players)
     pk = pick_obj["pick_key"]
 
-    # v9.1 SAKATLIK xG INDIRIMI + 5.000 YENIDEN SIMULASYON:
+    # v9.2 SAKATLIK xG INDIRIMI + 5.000 YENIDEN SIMULASYON:
     # 3+ kesin eksik varsa o takimin hucum gucunu dusurup maci bastan 5.000 kez simule et!
     sctx = pick_obj.get("_sim_ctx")
     if sctx and (h_cnt >= 3 or a_cnt >= 3):
@@ -5080,7 +5110,7 @@ def _format_time_window(picks):
 
 def select_two_safe_coupons(safe_pool):
     """
-    v9.1 SAF KALITE ONCELIKLI KUPON SECICI (Lig Basi Sinir YOK):
+    v9.2 SAF KALITE ONCELIKLI KUPON SECICI (Lig Basi Sinir YOK):
     - Lig basi kupon siniri kaldirilmistir; ayni ligden 3+ kaliteli mac varsa hepsi girebilir.
     - En yuksek kaliteli maclar once SAĞLAM 1'e, kalan en iyiler SAĞLAM 2'ye yerlesir.
     - Kupon icinde once en fazla 2 ayni market (or. 2x 2.5 Ust) cesitliligi aranir,
@@ -5225,7 +5255,7 @@ def select_two_safe_coupons(safe_pool):
 
 def select_btts_coupon(btts_pool, max_size=BTTS_COUPON_SIZE):
     """
-    v9.1 Alternatif 4'lu KG Var Ozel Kuponu secici (Lig Basi Sinir YOK):
+    v9.2 Alternatif 4'lu KG Var Ozel Kuponu secici (Lig Basi Sinir YOK):
     - Sadece 1.28-1.80 yasal oran bandinda piyasa onayi alan ve siki KG Var
       kriterlerini gecen en yuksek kaliteli maclari saf puan sirasiyla alir.
     """
@@ -5627,7 +5657,7 @@ def run_pipeline():
         grade_all_pending_supabase(today_iso, api_key)
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v9.1 (TR/Avrupa <=23:45 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x3 Saglam Kupon Motoru v9.2 (TR/Avrupa <=23:45 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -5842,7 +5872,7 @@ def run_pipeline():
     safe_pool = []
     for fid, (valid_angles, info, m_odds) in scored_safe_angles.items():
         if fid in btts_selected_fids:
-            # v9.1 KORELASYON KILIDI: KG Ozel'e giren mac Saglam 1/2'ye 2.5 Ust veya KG Var olarak giremez!
+            # v9.2 KORELASYON KILIDI: KG Ozel'e giren mac Saglam 1/2'ye 2.5 Ust veya KG Var olarak giremez!
             rem_angles = [sc for sc in valid_angles if sc["pick_key"] not in ("btts_yes", "over25")]
         else:
             rem_angles = valid_angles
@@ -6134,7 +6164,7 @@ def run_pipeline():
         "date": today_iso,
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
-        "engine": f"2×3 Sağlam + KG4 Simülasyon Motoru v9.1 (5.000 Senaryo) ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
+        "engine": f"2×3 Sağlam + KG4 Simülasyon Motoru v9.2 (5.000 Senaryo) ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)" + (" + Gemini AI" if gemini_key else ""),
         "scanned_matches": scanned_actual,
         "scorecard": scorecard,
         "scorecard_history": scorecard_history,
