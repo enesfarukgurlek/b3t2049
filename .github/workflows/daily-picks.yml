@@ -26,7 +26,10 @@ jobs:
         env:
           API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
+          FORCE_RESCAN: "1"
         run: python analyze_matches.py
 
       - name: Sonuclari yayinla
