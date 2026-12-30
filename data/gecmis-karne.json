@@ -1,122 +1,5 @@
 [
   {
-    "date": "2026-12-14",
-    "mode": "dual_safe",
-    "safe_won": 1,
-    "safe_total": 1,
-    "value_won": 3,
-    "value_total": 3,
-    "btts_won": 1,
-    "btts_total": 3,
-    "radar_won": 2,
-    "radar_total": 3,
-    "matches": [
-      {
-        "match": "Atalanta - Genoa",
-        "league": "Serie A (Italy)",
-        "pick": "2.5 Üst",
-        "odds": 1.47,
-        "score": "3-0",
-        "coupon": "safe1",
-        "is_official": true,
-        "won": true
-      },
-      {
-        "match": "NK Lokomotiva Zagreb - Dinamo Zagreb",
-        "league": "HNL (Croatia)",
-        "pick": "2.5 Üst",
-        "odds": 1.24,
-        "score": "0-4",
-        "coupon": "safe2",
-        "is_official": true,
-        "won": true
-      },
-      {
-        "match": "Gaziantep FK - Beşiktaş",
-        "league": "Süper Lig (Turkey)",
-        "pick": "2.5 Üst",
-        "odds": 1.36,
-        "score": "1-3",
-        "coupon": "safe2",
-        "is_official": true,
-        "won": true
-      },
-      {
-        "match": "Hull City - Tottenham",
-        "league": "Premier League (England)",
-        "pick": "3.5 Alt",
-        "odds": 1.2,
-        "score": "2-0",
-        "coupon": "safe2",
-        "is_official": true,
-        "won": true
-      },
-      {
-        "match": "NK Lokomotiva Zagreb - Dinamo Zagreb",
-        "league": "HNL (Croatia)",
-        "pick": "KG Var",
-        "odds": 1.63,
-        "score": "0-4",
-        "coupon": "btts",
-        "is_official": false,
-        "won": false
-      },
-      {
-        "match": "Atalanta - Genoa",
-        "league": "Serie A (Italy)",
-        "pick": "KG Var",
-        "odds": 1.45,
-        "score": "3-0",
-        "coupon": "btts",
-        "is_official": false,
-        "won": false
-      },
-      {
-        "match": "Piast Gliwice - Zaglebie Lubin",
-        "league": "Ekstraklasa (Poland)",
-        "pick": "KG Var",
-        "odds": 1.44,
-        "score": "3-1",
-        "coupon": "btts",
-        "is_official": false,
-        "won": true
-      },
-      {
-        "match": "Vanspor FK - Esenler Erokspor",
-        "league": "1. Lig (Turkey)",
-        "pick": "3.5 Alt",
-        "odds": 1.2,
-        "score": "0-2",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "3.5 Alt: Toplam gol beklentisi yüksek (xG 2.69)",
-        "won": true
-      },
-      {
-        "match": "Juventus - Monza",
-        "league": "Serie A (Italy)",
-        "pick": "MS 1",
-        "odds": 1.23,
-        "score": "1-2",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "İlk 6 kupon sıralamasının dışında kaldı",
-        "won": false
-      },
-      {
-        "match": "Espanyol - Celta Vigo",
-        "league": "La Liga (Spain)",
-        "pick": "2.5 Alt",
-        "odds": 1.52,
-        "score": "1-1",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "2.5 Alt: Son 5 maç / H2H gol patlama riski var",
-        "won": true
-      }
-    ]
-  },
-  {
     "date": "2026-12-15",
     "mode": "dual_safe",
     "safe_won": 0,
@@ -3154,6 +3037,463 @@
         "coupon": "radar",
         "is_official": false,
         "filter_reason": "2.5 Üst: Model ihtimali %56 (< %60 eşiği)",
+        "won": true
+      }
+    ]
+  },
+  {
+    "date": "2026-12-29",
+    "mode": "dual_safe",
+    "safe_won": 1,
+    "safe_total": 2,
+    "value_won": 2,
+    "value_total": 2,
+    "btts_won": 0,
+    "btts_total": 4,
+    "radar_won": 20,
+    "radar_total": 33,
+    "matches": [
+      {
+        "match": "Swansea - QPR",
+        "league": "Championship (England)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.2,
+        "score": "2-2",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Reading - Peterborough",
+        "league": "League One (England)",
+        "pick": "MS 1",
+        "odds": 1.31,
+        "score": "1-2",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": false
+      },
+      {
+        "match": "Tottenham - Brighton",
+        "league": "Premier League (England)",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.22,
+        "score": "1-1",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Birmingham - Cardiff",
+        "league": "Championship (England)",
+        "pick": "2.5 Üst",
+        "odds": 1.22,
+        "score": "3-4",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Rochdale - Salford City",
+        "league": "League Two (England)",
+        "pick": "KG Var",
+        "odds": 1.36,
+        "score": "0-0",
+        "coupon": "btts",
+        "is_official": false,
+        "won": false
+      },
+      {
+        "match": "Crewe - Tranmere",
+        "league": "League Two (England)",
+        "pick": "KG Var",
+        "odds": 1.42,
+        "score": "1-0",
+        "coupon": "btts",
+        "is_official": false,
+        "won": false
+      },
+      {
+        "match": "Southampton - West Ham",
+        "league": "Championship (England)",
+        "pick": "KG Var",
+        "odds": 1.36,
+        "score": "0-3",
+        "coupon": "btts",
+        "is_official": false,
+        "won": false
+      },
+      {
+        "match": "Everton - Manchester City",
+        "league": "Premier League (England)",
+        "pick": "KG Var",
+        "odds": 1.49,
+        "score": "0-0",
+        "coupon": "btts",
+        "is_official": false,
+        "won": false
+      },
+      {
+        "match": "Wrexham - Blackburn",
+        "league": "Championship (England)",
+        "pick": "MS 1",
+        "odds": 1.6,
+        "score": "0-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "MS 1: Model galibiyet ihtimali %51 (< %56 eşiği)",
+        "won": false
+      },
+      {
+        "match": "Casa Pia - Famalicao",
+        "league": "Primeira Liga (Portugal)",
+        "pick": "X2 Çifte Şans",
+        "odds": 1.28,
+        "score": "2-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "X2: Deplasman form üstünlüğü yetersiz (%47 vs %27)",
+        "won": true
+      },
+      {
+        "match": "Hull City - Leeds",
+        "league": "Premier League (England)",
+        "pick": "1.5 Üst",
+        "odds": 1.21,
+        "score": "0-5",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1.5 Üst: Model ihtimali %65 (< %75 eşiği)",
+        "won": true
+      },
+      {
+        "match": "AFC Wimbledon - Luton",
+        "league": "League One (England)",
+        "pick": "KG Var",
+        "odds": 1.53,
+        "score": "1-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Model ihtimali %53 (< %54 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Accrington ST - Rotherham",
+        "league": "League Two (England)",
+        "pick": "KG Var",
+        "odds": 1.55,
+        "score": "3-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Model ihtimali %52 (< %54 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Bristol City - Stoke City",
+        "league": "Championship (England)",
+        "pick": "1.5 Üst",
+        "odds": 1.21,
+        "score": "0-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1.5 Üst: Model ihtimali %74 (< %75 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Barnsley - Burton Albion",
+        "league": "League One (England)",
+        "pick": "KG Var",
+        "odds": 1.37,
+        "score": "4-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "İlk 6 kupon sıralamasının dışında kaldı",
+        "won": true
+      },
+      {
+        "match": "Colchester - Crawley Town",
+        "league": "League Two (England)",
+        "pick": "KG Var",
+        "odds": 1.51,
+        "score": "3-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Model ihtimali %52 (< %54 eşiği)",
+        "won": false
+      },
+      {
+        "match": "Burnley - Lincoln",
+        "league": "Championship (England)",
+        "pick": "KG Var",
+        "odds": 1.57,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Kalite tabanı (74) altında kaldı",
+        "won": false
+      },
+      {
+        "match": "Blackpool - Bradford",
+        "league": "League One (England)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.54,
+        "score": "0-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1X: Model ihtimali %56 (< %62 eşiği)",
+        "won": false
+      },
+      {
+        "match": "Derby - Sheffield Utd",
+        "league": "Championship (England)",
+        "pick": "3.5 Alt",
+        "odds": 1.18,
+        "score": "2-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Toplam gol beklentisi yüksek (xG 2.51)",
+        "won": false
+      },
+      {
+        "match": "Bromley - Oxford United",
+        "league": "League One (England)",
+        "pick": "3.5 Alt",
+        "odds": 1.13,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Canlı İddaa/piyasa oranı eşleşmedi",
+        "won": true
+      },
+      {
+        "match": "Gillingham - Barnet",
+        "league": "League Two (England)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.51,
+        "score": "3-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1X: Model ihtimali %58 (< %62 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Middlesbrough - Bolton",
+        "league": "Championship (England)",
+        "pick": "KG Var",
+        "odds": 1.52,
+        "score": "3-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Takımlardan biri son 5 maçta çok az gol yiyor (< 0.75)",
+        "won": true
+      },
+      {
+        "match": "Cambridge United - Doncaster",
+        "league": "League One (England)",
+        "pick": "1.5 Üst",
+        "odds": 1.15,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1.5 Üst: Model ihtimali %72 (< %75 eşiği)",
+        "won": false
+      },
+      {
+        "match": "Grimsby - Oldham",
+        "league": "League Two (England)",
+        "pick": "MS 1",
+        "odds": 1.5,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "MS 1: Model galibiyet ihtimali %50 (< %56 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Millwall - Portsmouth",
+        "league": "Championship (England)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.15,
+        "score": "4-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1X: Evinde kaybetmeme oranı %64 (< %68 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Norwich - Charlton",
+        "league": "Championship (England)",
+        "pick": "KG Var",
+        "odds": 1.54,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Gol atamama (kısır hücum) oranı %45 ve düşük gol üretimi",
+        "won": false
+      },
+      {
+        "match": "Leyton Orient - Leicester",
+        "league": "League One (England)",
+        "pick": "KG Var",
+        "odds": 1.34,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Ev sahibi son 5 maç gol üretimi düşük (0.80 < 0.90)",
+        "won": true
+      },
+      {
+        "match": "Newport County - Shrewsbury",
+        "league": "League Two (England)",
+        "pick": "KG Var",
+        "odds": 1.64,
+        "score": "0-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Model ihtimali %53 (< %54 eşiği)",
+        "won": false
+      },
+      {
+        "match": "Plymouth - Milton Keynes Dons",
+        "league": "League One (England)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.24,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "İlk 6 kupon sıralamasının dışında kaldı",
+        "won": false
+      },
+      {
+        "match": "Northampton - Cheltenham",
+        "league": "League Two (England)",
+        "pick": "3.5 Alt",
+        "odds": 1.17,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Toplam gol beklentisi yüksek (xG 2.60)",
+        "won": true
+      },
+      {
+        "match": "Watford - Wolves",
+        "league": "Championship (England)",
+        "pick": "KG Var",
+        "odds": 1.53,
+        "score": "0-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Kalite tabanı (74) altında kaldı",
+        "won": false
+      },
+      {
+        "match": "Sheffield Wednesday - Mansfield Town",
+        "league": "League One (England)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.17,
+        "score": "5-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1X: Ev sahibi son 5 maç formu zayıf (%13 < %40)",
+        "won": true
+      },
+      {
+        "match": "Port Vale - Bristol Rovers",
+        "league": "League Two (England)",
+        "pick": "MS 1",
+        "odds": 1.6,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "MS 1: Model galibiyet ihtimali %53 (< %56 eşiği)",
+        "won": true
+      },
+      {
+        "match": "West Brom - Preston",
+        "league": "Championship (England)",
+        "pick": "MS 1",
+        "odds": 1.29,
+        "score": "0-6",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "MS 1: Model galibiyet ihtimali %56 (< %56 eşiği)",
+        "won": false
+      },
+      {
+        "match": "Stockport County - Huddersfield",
+        "league": "League One (England)",
+        "pick": "KG Var",
+        "odds": 1.45,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Takımlardan biri son 5 maçta çok az gol yiyor (< 0.75)",
+        "won": true
+      },
+      {
+        "match": "Wigan - Notts County",
+        "league": "League One (England)",
+        "pick": "1.5 Üst",
+        "odds": 1.17,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1.5 Üst: Model ihtimali %68 (< %75 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Swindon Town - Exeter City",
+        "league": "League Two (England)",
+        "pick": "1.5 Üst",
+        "odds": 1.17,
+        "score": "0-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1.5 Üst: Model ihtimali %67 (< %75 eşiği)",
+        "won": false
+      },
+      {
+        "match": "Wycombe - Stevenage",
+        "league": "League One (England)",
+        "pick": "3.5 Alt",
+        "odds": 1.16,
+        "score": "4-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Toplam gol beklentisi yüksek (xG 2.52)",
+        "won": false
+      },
+      {
+        "match": "Walsall - Chesterfield",
+        "league": "League Two (England)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.31,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1X: Deplasman son 5 maçta çok formda/yenilgisiz (%80)",
+        "won": true
+      },
+      {
+        "match": "York - Fleetwood Town",
+        "league": "League Two (England)",
+        "pick": "KG Var",
+        "odds": 1.6,
+        "score": "2-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Canlı İddaa/piyasa oranı eşleşmedi",
+        "won": true
+      },
+      {
+        "match": "Benfica - Sporting CP",
+        "league": "Primeira Liga (Portugal)",
+        "pick": "KG Var",
+        "odds": 1.42,
+        "score": "3-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Gol yememe (duvar savunma) oranı %43 (> %40 sınırı)",
         "won": true
       }
     ]
