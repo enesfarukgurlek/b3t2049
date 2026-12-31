@@ -1,49 +1,5 @@
 [
   {
-    "date": "2026-12-15",
-    "mode": "dual_safe",
-    "safe_won": 0,
-    "safe_total": 0,
-    "value_won": 0,
-    "value_total": 1,
-    "btts_won": 1,
-    "btts_total": 2,
-    "radar_won": 0,
-    "radar_total": 0,
-    "matches": [
-      {
-        "match": "Doncaster - Oxford United",
-        "league": "League One (England)",
-        "pick": "2.5 Üst",
-        "odds": 1.45,
-        "score": "1-0",
-        "coupon": "safe2",
-        "is_official": true,
-        "won": false
-      },
-      {
-        "match": "Doncaster - Oxford United",
-        "league": "League One (England)",
-        "pick": "KG Var",
-        "odds": 1.38,
-        "score": "1-0",
-        "coupon": "btts",
-        "is_official": false,
-        "won": false
-      },
-      {
-        "match": "Colchester - Port Vale",
-        "league": "League Two (England)",
-        "pick": "KG Var",
-        "odds": 1.59,
-        "score": "2-1",
-        "coupon": "btts",
-        "is_official": false,
-        "won": true
-      }
-    ]
-  },
-  {
     "date": "2026-12-16",
     "mode": "dual_safe",
     "safe_won": 1,
@@ -3494,6 +3450,182 @@
         "coupon": "radar",
         "is_official": false,
         "filter_reason": "KG Var: Gol yememe (duvar savunma) oranı %43 (> %40 sınırı)",
+        "won": true
+      }
+    ]
+  },
+  {
+    "date": "2026-12-30",
+    "mode": "dual_safe",
+    "safe_won": 0,
+    "safe_total": 0,
+    "value_won": 0,
+    "value_total": 2,
+    "btts_won": 0,
+    "btts_total": 1,
+    "radar_won": 9,
+    "radar_total": 12,
+    "matches": [
+      {
+        "match": "ST Johnstone - Heart Of Midlothian",
+        "league": "Premiership (Scotland)",
+        "pick": "2.5 Üst",
+        "odds": 1.37,
+        "score": "0-0",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": false
+      },
+      {
+        "match": "Aston Villa - Liverpool",
+        "league": "Premier League (England)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.37,
+        "score": "2-5",
+        "coupon": "safe2",
+        "is_official": true,
+        "won": false
+      },
+      {
+        "match": "Benfica B - Sporting CP B",
+        "league": "Segunda Liga (Portugal)",
+        "pick": "KG Var",
+        "odds": 1.39,
+        "score": "0-2",
+        "coupon": "btts",
+        "is_official": false,
+        "won": false
+      },
+      {
+        "match": "Coventry - Brentford",
+        "league": "Premier League (England)",
+        "pick": "KG Var",
+        "odds": 1.45,
+        "score": "1-3",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Ev sahibi özgüven/form çöküşü (%27 < %38 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Crystal Palace - Bournemouth",
+        "league": "Premier League (England)",
+        "pick": "2.5 Üst",
+        "odds": 1.58,
+        "score": "0-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Üst: Model ihtimali %57 (< %60 eşiği)",
+        "won": false
+      },
+      {
+        "match": "Fulham - Arsenal",
+        "league": "Premier League (England)",
+        "pick": "MS 2",
+        "odds": 1.37,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "MS 2: Model galibiyet ihtimali %52 (< %58 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Manchester United - Sunderland",
+        "league": "Premier League (England)",
+        "pick": "KG Var",
+        "odds": 1.64,
+        "score": "2-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Resmi kupon sıralamasının dışında kaldı",
+        "won": false
+      },
+      {
+        "match": "Newcastle - Nottingham Forest",
+        "league": "Premier League (England)",
+        "pick": "KG Var",
+        "odds": 1.57,
+        "score": "2-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Model ihtimali %54 (< %55 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Aberdeen - Motherwell",
+        "league": "Premiership (Scotland)",
+        "pick": "KG Var",
+        "odds": 1.46,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Ev sahibi özgüven/form çöküşü (%27 < %38 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Dundee Utd - Celtic",
+        "league": "Premiership (Scotland)",
+        "pick": "MS 2",
+        "odds": 1.36,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "MS 2: Model galibiyet ihtimali %51 (< %58 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Hibernian - ST Mirren",
+        "league": "Premiership (Scotland)",
+        "pick": "KG Var",
+        "odds": 1.51,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Ev sahibi özgüven/form çöküşü (%27 < %38 eşiği)",
+        "won": false
+      },
+      {
+        "match": "Kilmarnock - Falkirk",
+        "league": "Premiership (Scotland)",
+        "pick": "2.5 Üst",
+        "odds": 1.49,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Üst: Model ihtimali %53 (< %60 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Rangers - Dundee",
+        "league": "Premiership (Scotland)",
+        "pick": "2.5 Üst",
+        "odds": 1.23,
+        "score": "3-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Üst: Model ihtimali %58 (< %60 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Estoril - Alverca",
+        "league": "Primeira Liga (Portugal)",
+        "pick": "3.5 Alt",
+        "odds": 1.23,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "3.5 Alt: Toplam gol beklentisi yüksek (xG 2.57)",
+        "won": true
+      },
+      {
+        "match": "Ipswich - Chelsea",
+        "league": "Premier League (England)",
+        "pick": "MS 2",
+        "odds": 1.49,
+        "score": "0-4",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "MS 2: Model galibiyet ihtimali %49 (< %58 eşiği)",
         "won": true
       }
     ]
