@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v11.5 - 38 Genis Bahis Marketi (IY/Yari Kazanir/2-3 Gol/Takim Gol/Kombine) + Otomatik Supabase Karneleme + Bulten Koruma + Genisletilmis Lig Radari (Hollanda/Portekiz/2.Ligler + Avrupa Saglam Adaylari) + Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
+KUPON-2049 // Gunluk 2x3 Saglam Kupon Analiz Botu (v11.6 - 3./4. Alt Lig Kupon Yasagi + Ust Lig MS1/2.5U Kalibrasyonu + 38 Genis Bahis Marketi (IY/Yari Kazanir/2-3 Gol/Takim Gol/Kombine) + Otomatik Supabase Karneleme + Bulten Koruma + Genisletilmis Lig Radari (Hollanda/Portekiz/2.Ligler + Avrupa Saglam Adaylari) + Siki Takim Eslesme Kilidi (Sifir Capraz-Mac Oran Karismasi) + Kapali/Kismi 1-X-2 Korumasi)
 Ozellikler:
 1) Turkiye & Avrupa Onceligi + Saat Siniri (09:00 - 23:15 TR):
    - Normal gunlerde yalnizca Turkiye ve Avrupa liglerindeki 23:15 TR oncesi maclar taranir.
@@ -251,12 +251,21 @@ UNDER25_CONTROLLED_TIER1_LEAGUES = {
     128,  # Argentina Liga Profesional
 }
 
-# Resmi kuponlara (Saglam 1/2) girebilecek dogrulanmis lig havuzu (Kademe 3c bilinmeyen egzotik alt ligler haric)
+# v11.6: 3. ve 4. alt ligler (yuksek varyansli Ingiltere League One/Two, National League vb.) resmi kuponlara KAPALI (yalnizca Radar!)
+NO_COUPON_LOWER_LEAGUES = {41, 42, 43, 50, 51, 308}
+
+# v11.6: Ust lig + elit 2. lig havuzu (net ev sahibi hakimiyetinde MS 1 esigi esnetilir)
+UPPER_MS1_LEAGUES = set(TR_EU_TIER1_LEAGUES.keys()) | {40, 79, 136, 141, 62, 204, 307}
+
+# Resmi kuponlara (Saglam 1/2) girebilecek dogrulanmis lig havuzu (3./4. alt ligler & bilinmeyen egzotik alt ligler haric)
 KNOWN_COUPON_LEAGUES = (
-    set(TR_EU_TIER1_LEAGUES.keys())
-    | set(TR_EU_TIER2_LEAGUES.keys())
-    | set(LOW_DAY_BACKUP_LEAGUES.keys())
-    | set(AMERICAS_APAC_EMERGENCY_LEAGUES.keys())
+    (
+        set(TR_EU_TIER1_LEAGUES.keys())
+        | set(TR_EU_TIER2_LEAGUES.keys())
+        | set(LOW_DAY_BACKUP_LEAGUES.keys())
+        | set(AMERICAS_APAC_EMERGENCY_LEAGUES.keys())
+    )
+    - NO_COUPON_LOWER_LEAGUES
 )
 
 # KG Var (Karsilikli Gol) icin acik ve hucum odakli ligler (bonus)
@@ -318,8 +327,6 @@ RADAR_FEATURED_LEAGUES = {
     179: 89,   # Iskocya Premiership
     204: 89,   # Turkiye 1. Lig
     40: 88,    # England Championship
-    41: 86,    # England League One
-    42: 85,    # England League Two
     79: 87,    # Germany 2. Bundesliga
     136: 87,   # Italy Serie B
     141: 87,   # Spain La Liga 2
@@ -336,18 +343,17 @@ RADAR_FEATURED_LEAGUES = {
 }
 
 # 2. Lig Radar havuzu (hafta sonu 25+ maclik yigilmada diger Avrupa 1. liglerini ezmemesi icin dengeli kademede taranir)
-RADAR_TIER2_FEATURED = {204, 40, 41, 42, 79, 136, 141, 307}
+RADAR_TIER2_FEATURED = {204, 40, 79, 136, 141, 307}
 MAX_EU_CANDIDATES_IN_RADAR = 8
 MIN_RADAR_TARGET = 15          # v11.5: Dar gunlerde bile Radarda en az 15 mac hedefi (0 ekstra kredi)
 
 # Deplasman taraf bahislerinin (X2, MS 2, Dep 1.5 Ust, MS 2 & 1.5 Ust) YASAKLI oldugu ligler:
 # Tum 2. ligler (TFF 1. Lig dahil), Konferans Ligi (848), ulusal kupalar, Balkan ligleri ve acil yedek ligler
-NO_AWAY_PICK_LEAGUES = (
-    set(TR_EU_TIER2_LEAGUES.keys())
-    | set(LOW_DAY_BACKUP_LEAGUES.keys())
-    | set(AMERICAS_APAC_EMERGENCY_LEAGUES.keys())
-    | {283, 286, 172, 271, UEFA_CONFERENCE_LEAGUE_ID}
-)
+# v11.6: Deplasman / MS 2 yasagi tamamen kaldirildi — tum liglerde canli piyasa + istatistik + simulasyon onayiyla serbest!
+NO_AWAY_PICK_LEAGUES = set()
+
+# v11.6: Guclu deplasman favorisi (MS 2) kalibrasyonu tum ust ligler + elit 2. liglerde (UPPER_MS1_LEAGUES ile esit)
+UPPER_MS2_LEAGUES = set(UPPER_MS1_LEAGUES)
 
 # Fikstur yogunlugu / rotasyon taramasinda izlenecek UEFA & Kupa ligleri
 UEFA_AND_CUP_LEAGUES = {2, 3, 848, 45, 48, 143, 137, 81, 66, 206, 90, 96, 97, 147, 181, 185, 220, 209, 121, 199, 108, 347, 285, 13}
@@ -3287,7 +3293,7 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None, mark
     country = lg.get("country", "")
     is_tier1 = league_id in TR_EU_TIER1_LEAGUES
     is_backup_league = (league_id not in TR_EU_TIER1_LEAGUES) and (league_id not in TR_EU_TIER2_LEAGUES) and (not is_european_domestic_cup(fixture))
-    is_unvetted_league = (league_id not in KNOWN_COUPON_LEAGUES) and (not is_european_domestic_cup(fixture))
+    is_unvetted_league = (league_id not in KNOWN_COUPON_LEAGUES) and (league_id not in NO_COUPON_LOWER_LEAGUES) and (not is_european_domestic_cup(fixture))
     is_major_cup = league_id in MAJOR_DOMESTIC_CUPS
     is_dom_cup = is_major_cup or is_european_domestic_cup(fixture)
     is_league_match = (league_id not in UEFA_AND_CUP_LEAGUES) and (not is_dom_cup)
@@ -3636,8 +3642,9 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None, mark
     # 2b) 2.5 UST (v11.5: Modal Skor Destekli — Ilk 5 tekrar eden skorda en az 2 tane 3+ gol!)
     # =========================================================================
     o25_m5, _, _ = compute_modal_support("over25", top5_scores)
+    o25_hi_tempo_ok = (poiss["over25"] >= 0.56 and total_xg >= 2.85)
     if (
-        poiss["over25"] >= 0.59
+        (poiss["over25"] >= 0.59 or o25_hi_tempo_ok)
         and total_xg >= 2.75
         and o25_m5 >= 2
         and max(h_form_pct, a_form_pct) >= 45
@@ -3719,7 +3726,7 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None, mark
             "pre_score": round(poiss["dc1x"] * 100 + dom_b + form_b + fts_pen + rot_pen + safe_sweet_bonus(poiss["dc1x"]) + tier_bonus + vol_pen + 2.0, 2),
         })
 
-    allow_away_picks = (league_id not in NO_AWAY_PICK_LEAGUES) and (not is_dom_cup) and (not is_backup_league)
+    allow_away_picks = (league_id not in NO_AWAY_PICK_LEAGUES)
 
     # =========================================================================
     # 5) X2 CIFTE SANS (Sadece 1. Liglerde + Formda Ev Sahibi Freni + Siki Deplasman Hakimiyeti!)
@@ -3756,44 +3763,66 @@ def evaluate_fixture_safe_angles(fixture, pred_payload, congested_map=None, mark
         h_prof["win_rate"] is not None and h_prof["win_rate"] >= 0.45
         and (a_prof["loss_rate"] is None or a_prof["loss_rate"] >= 0.30)
     )
-    if 0.56 <= poiss["ms1"] <= 0.88 and h_form_pct >= 55 and h_recent_losses <= 1 and h_win_ok:
+    upper_dom_ms1 = (
+        league_id in UPPER_MS1_LEAGUES
+        and 0.49 <= poiss["ms1"] <= 0.88
+        and xg_home >= 1.65
+        and (xg_home - xg_away) >= 0.55
+        and h_form_pct >= 47
+        and h_form_pct >= (a_form_pct + 15)
+        and h_recent_losses <= 1
+        and h_win_ok
+    )
+    if (0.56 <= poiss["ms1"] <= 0.88 and h_form_pct >= 55 and h_recent_losses <= 1 and h_win_ok) or upper_dom_ms1:
         cs_b = 2.5 if (h_cs is not None and h_cs >= 0.32) else 0.0
+        dom_ms1_b = 3.5 if (upper_dom_ms1 and poiss["ms1"] < 0.56) else 0.0
         rot_pen = -7.5 if home_cong_note else 0.0
         base_info["safe_angles"].append({
             "pick": "MS 1", "pick_key": "ms1",
             "prob": poiss["ms1"],
             "est_odds": estimate_fair_odd(poiss["ms1"]),
             "ban_safe1": bool(home_cong_note),
-            "pre_score": round(poiss["ms1"] * 100 + cs_b + rot_pen + safe_sweet_bonus(poiss["ms1"]) + tier_bonus + vol_pen + 3.0, 2),
+            "pre_score": round(poiss["ms1"] * 100 + cs_b + dom_ms1_b + rot_pen + safe_sweet_bonus(poiss["ms1"]) + tier_bonus + vol_pen + 3.0, 2),
         })
 
     huge_away_form_gap = (
-        a_form_pct >= 68
-        and (a_form_pct - h_form_pct) >= 35
-        and xg_away >= 1.85
+        a_form_pct >= 64
+        and (a_form_pct - h_form_pct) >= 28
+        and xg_away >= 1.75
         and a_recent_losses <= 1
     )
     a_win_ok = (a_prof["played"] < 4) or (
         (
-            a_prof["win_rate"] is not None and a_prof["win_rate"] >= 0.50
-            and (h_prof["loss_rate"] is None or h_prof["loss_rate"] >= 0.35)
+            a_prof["win_rate"] is not None and a_prof["win_rate"] >= 0.42
+            and (h_prof["loss_rate"] is None or h_prof["loss_rate"] >= 0.28)
         )
         or (
             huge_away_form_gap
             and (a_prof["win_rate"] is None or a_prof["win_rate"] >= 0.33)
             and (a_prof["unbeaten_rate"] is None or a_prof["unbeaten_rate"] >= 0.50)
-            and (h_prof["loss_rate"] is None or h_prof["loss_rate"] >= 0.25)
+            and (h_prof["loss_rate"] is None or h_prof["loss_rate"] >= 0.22)
         )
     )
-    if allow_away_picks and 0.58 <= poiss["ms2"] <= 0.88 and a_form_pct >= 62 and a_recent_losses <= 1 and a_win_ok:
+    upper_dom_ms2 = (
+        league_id in UPPER_MS2_LEAGUES
+        and 0.51 <= poiss["ms2"] <= 0.88
+        and xg_away >= 1.65
+        and (xg_away - xg_home) >= 0.55
+        and a_form_pct >= 55
+        and a_form_pct >= (h_form_pct + 15)
+        and a_recent_losses <= 1
+        and a_win_ok
+    )
+    if allow_away_picks and ((0.56 <= poiss["ms2"] <= 0.88 and a_form_pct >= 58 and a_recent_losses <= 1 and a_win_ok) or upper_dom_ms2):
         cs_b = 2.5 if (a_cs is not None and a_cs >= 0.32) else 0.0
+        dom_ms2_b = 3.5 if (upper_dom_ms2 and poiss["ms2"] < 0.56) else 0.0
         rot_pen = -7.5 if away_cong_note else 0.0
         base_info["safe_angles"].append({
             "pick": "MS 2", "pick_key": "ms2",
             "prob": poiss["ms2"],
             "est_odds": estimate_fair_odd(poiss["ms2"]),
             "ban_safe1": bool(away_cong_note),
-            "pre_score": round(poiss["ms2"] * 100 + cs_b + rot_pen + safe_sweet_bonus(poiss["ms2"]) + tier_bonus + vol_pen + 3.0, 2),
+            "pre_score": round(poiss["ms2"] * 100 + cs_b + dom_ms2_b + rot_pen + safe_sweet_bonus(poiss["ms2"]) + tier_bonus + vol_pen + 3.0, 2),
         })
 
     # =========================================================================
@@ -4326,7 +4355,7 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
     )
 
     # Deplasman tarafi yasakli liglerde ek guvenlik kilidi
-    if pk in ("dcx2", "ms2", "away_over15", "ms2_over15", "ms2_over25", "ms2_under35", "ms2_under45") and (match_info.get("league_id") in NO_AWAY_PICK_LEAGUES or match_info.get("is_dom_cup") or match_info.get("is_backup_league")):
+    if pk in ("dcx2", "ms2", "away_over15", "ms2_over15", "ms2_over25", "ms2_under35", "ms2_under45") and (match_info.get("league_id") in NO_AWAY_PICK_LEAGUES):
         return None
     if pk in ("under35", "under25", "ms1_under35", "ms2_under35", "ms1_under45", "ms2_under45") and (match_info.get("league_id") in HIGH_TEMPO_NO_UNDER_LEAGUES or match_info.get("is_dom_cup")):
         return None
@@ -4424,8 +4453,18 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
         min_cons = 0.72 if m_hits >= 4 else 0.74
     elif pk == "under25":
         min_cons = 0.55
-    elif pk in ("ms1", "ms2"):
-        min_cons = 0.55 if (m_top3 >= 2 and odd >= 1.38) else 0.58
+    elif pk == "ms1":
+        if match_info.get("league_id") in UPPER_MS1_LEAGUES and 1.38 <= odd <= 1.78:
+            min_cons = 0.52
+        else:
+            min_cons = 0.55 if (m_top3 >= 2 and odd >= 1.38) else 0.58
+    elif pk == "ms2":
+        if match_info.get("league_id") in UPPER_MS2_LEAGUES and 1.38 <= odd <= 1.80:
+            min_cons = 0.53
+        else:
+            min_cons = 0.55 if (m_top3 >= 2 and odd >= 1.38) else 0.58
+    elif pk == "over25":
+        min_cons = 0.56 if odd >= 1.40 else MIN_CONSENSUS_PROB
     else:
         min_cons = MIN_CONSENSUS_PROB
     if consensus_prob < min_cons:
@@ -4489,7 +4528,7 @@ def score_safe_angle_with_market(angle, market_odds_dict, match_info, is_live_id
     elif pk == "over25" and m_hits <= 1:
         modal_bonus = -3.5
 
-    confidence = int(round(min(89, max(56, consensus_prob * 100.0))))
+    confidence = int(round(min(89, max(52, consensus_prob * 100.0))))
     final_score = round(
         (consensus_prob * 100.0)
         + agreement_bonus + live_bonus + sweet_bonus + value_bonus
@@ -4622,7 +4661,24 @@ def _diagnose_market_stage_for_angle(ang, lid, market_odds_dict, poiss_probs_map
         return f"{lbl}: Şişik favori koruması — piyasa %{int(round(mkt_p*100))} vs simülasyon %{int(round(ang['prob']*100))}"
 
     cons = (mkt_weight * mkt_p) + (mdl_weight * ang["prob"])
-    min_cons = MIN_BTTS_CONSENSUS_PROB if is_btts else (0.52 if is_combo_tight else (0.58 if is_combo_u45 else (0.74 if pk in ("over15", "under35") else MIN_CONSENSUS_PROB)))
+    if is_btts:
+        min_cons = MIN_BTTS_CONSENSUS_PROB
+    elif is_combo_tight:
+        min_cons = 0.50
+    elif is_combo_u45:
+        min_cons = 0.56
+    elif pk in ("over15", "under35"):
+        min_cons = 0.74
+    elif pk == "under25":
+        min_cons = 0.55
+    elif pk == "ms1" and lid in UPPER_MS1_LEAGUES and 1.38 <= odd <= 1.78:
+        min_cons = 0.52
+    elif pk == "ms2" and lid in UPPER_MS2_LEAGUES and 1.38 <= odd <= 1.80:
+        min_cons = 0.53
+    elif pk == "over25" and odd >= 1.40:
+        min_cons = 0.56
+    else:
+        min_cons = MIN_CONSENSUS_PROB
     if cons < min_cons:
         return f"{lbl}: Uzlaşma olasılığı {_fmt_below_pct(cons, int(round(min_cons*100)))} (< %{int(round(min_cons*100))} eşiği)"
 
@@ -4674,6 +4730,7 @@ def diagnose_radar_pick_rejection(best_lean, ctx, market_odds_dict, existing_rea
         "Riskli Bulundu (Kupon Dışı):",
         "Editör Risk Uyarısı:",
         "Dar gün yedek lig taraması (yalnızca Radar)",
+        "3./4. alt lig maçı (yalnızca Radar)",
     )
     if existing_reason and any(m in existing_reason for m in preserve_markers):
         return existing_reason
@@ -5031,7 +5088,7 @@ def build_uefa_radar_entry(fixture, pred_payload, market_odds_dict, is_live_idda
     # Radar icin temel marketleri yasal piyasa agirligiyle (UEFA & Kupalar %68, Yerel Lig %55) yaristirip en mantikli 1 egilimi sec
     is_uefa_or_cup_r = (league_id in UEFA_COMPETITIONS) or is_dom_cup_r
     r_mkt_w = UEFA_MARKET_WEIGHT if is_uefa_or_cup_r else 0.55
-    allow_away = (league_id not in NO_AWAY_PICK_LEAGUES) and (not is_dom_cup_r)
+    allow_away = (league_id not in NO_AWAY_PICK_LEAGUES)
     allow_under = (league_id not in HIGH_TEMPO_NO_UNDER_LEAGUES) and (not is_dom_cup_r)
 
     candidate_defs = [
@@ -6039,7 +6096,7 @@ def _is_valid_editor_pivot(item, new_pk, m_odds, is_coupon_item=True):
     lid = item.get("league_id")
     is_dom_cup = bool(item.get("is_dom_cup"))
     if new_pk in ("dcx2", "ms2", "ms2_over15", "ms2_over25", "ms2_under35", "ms2_under45"):
-        if lid in NO_AWAY_PICK_LEAGUES or is_dom_cup:
+        if lid in NO_AWAY_PICK_LEAGUES:
             return None
     if new_pk in ("under35", "under25", "ms1_under35", "ms2_under35", "ms1_under45", "ms2_under45"):
         if lid in HIGH_TEMPO_NO_UNDER_LEAGUES or is_dom_cup:
@@ -7341,7 +7398,7 @@ def run_pipeline():
         grade_all_pending_supabase(today_iso, api_key)
         return
 
-    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x(3-4) Saglam Kupon Motoru v11.5 (TR/Avrupa <=23:45 • Tam Akilli Filtre)...")
+    print(f"[BASLADI] {today_iso} ({now_tr.strftime('%H:%M')} TR) 2x(3-4) Saglam Kupon Motoru v11.6 (TR/Avrupa <=23:45 • Tam Akilli Filtre)...")
 
     # 1. Canli Iddaa & Nesine yasal bulteni (0 API-Football kredisi!)
     legal_bulten = fetch_turkish_legal_bulten()
@@ -7521,11 +7578,15 @@ def run_pipeline():
                     b_pick["coupon_type"] = "btts"
                     btts_pool.append(b_pick)
 
-        # 6b) Resmi SAĞLAM 1 & SAĞLAM 2 aday acilari: Rezerv/B takimlari resmi kuponlara alinmaz!
+        # 6b) Resmi SAĞLAM 1 & SAĞLAM 2 aday acilari: Rezerv/B takimlari ve 3./4. alt ligler resmi kuponlara alinmaz!
         if info.get("is_reserve_match"):
             rejected_trap_count += 1
             if info.get("league_id") in RADAR_FEATURED_LEAGUES:
                 reject_reason_map[fid] = "Rezerv/B takım maçı (yalnızca KG 4'lü havuzunda)"
+            continue
+        if info.get("league_id") in NO_COUPON_LOWER_LEAGUES:
+            rejected_trap_count += 1
+            reject_reason_map[fid] = "3./4. alt lig maçı (yalnızca Radar)"
             continue
 
         valid_angles = []
@@ -7722,7 +7783,7 @@ def run_pipeline():
                 else:
                     resim_btts_map.pop(tfid, None)
 
-                if not new_info.get("is_reserve_match"):
+                if (not new_info.get("is_reserve_match")) and (new_info.get("league_id") not in NO_COUPON_LOWER_LEAGUES):
                     v_angs_t = []
                     for ang in new_info["safe_angles"]:
                         sc_t = score_safe_angle_with_market(ang, tm_odds, new_info, is_live_iddaa=t_live, karne_cal=karne_cal)
@@ -8129,7 +8190,7 @@ def run_pipeline():
         "updated_at": now_tr.strftime("%d.%m.%Y %H:%M"),
         "mode": "dual_safe",
         "engine": (
-            f"2×(3–4) Sağlam + KG4 Editör & İstihbarat Motoru v11.5 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)"
+            f"2×(3–4) Sağlam + KG4 Editör & İstihbarat Motoru v11.6 ({odds_tag} | {scanned_actual} Maç / {len(scanned_leagues)} Lig)"
             + (
                 f" + Önce İstihbarat & Editör ({_GEMINI_STATE['active_model']}"
                 + (" • Canlı Haber" if (_GEMINI_STATE["rss_news_matches"] > 0 or _GEMINI_STATE["web_grounded"]) else "")
