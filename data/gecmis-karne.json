@@ -1,227 +1,5 @@
 [
   {
-    "date": "2026-12-17",
-    "mode": "dual_safe",
-    "safe_won": 1,
-    "safe_total": 1,
-    "value_won": 0,
-    "value_total": 0,
-    "btts_won": 0,
-    "btts_total": 0,
-    "radar_won": 12,
-    "radar_total": 18,
-    "matches": [
-      {
-        "match": "Ajax - Getafe",
-        "league": "UEFA Europa Conference League",
-        "pick": "2.5 Üst",
-        "odds": 1.35,
-        "score": "1-2",
-        "coupon": "safe1",
-        "is_official": true,
-        "won": true
-      },
-      {
-        "match": "FC Andorra - Tenerife",
-        "league": "Copa del Rey (Spain)",
-        "pick": "2.5 Üst",
-        "odds": 1.81,
-        "score": "1-1",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "2.5 Üst oranı @1.81 (> 1.60 tavan)",
-        "won": false
-      },
-      {
-        "match": "Atalanta - Mjallby AIF",
-        "league": "UEFA Europa Conference League",
-        "pick": "3.5 Alt",
-        "odds": 1.48,
-        "score": "4-0",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "3.5 Alt: Son 5 maç gol temposu patlama sınırının üstünde (> 3.35)",
-        "won": false
-      },
-      {
-        "match": "Borac Banja Luka - Riga",
-        "league": "UEFA Europa Conference League",
-        "pick": "3.5 Alt",
-        "odds": 1.41,
-        "score": "0-6",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "3.5 Alt: Toplam gol beklentisi yüksek (xG 2.74)",
-        "won": false
-      },
-      {
-        "match": "SC Braga - Egnatia Rrogozhinë",
-        "league": "UEFA Europa Conference League",
-        "pick": "3.5 Alt",
-        "odds": 1.46,
-        "score": "4-2",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "3.5 Alt: Model–Piyasa sapması %19 (> %10 kilidi)",
-        "won": false
-      },
-      {
-        "match": "FK Crvena Zvezda - Trabzonspor",
-        "league": "UEFA Europa Conference League",
-        "pick": "2.5 Üst",
-        "odds": 1.27,
-        "score": "2-1",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "Canlı İddaa/piyasa oranı eşleşmedi",
-        "won": true
-      },
-      {
-        "match": "CSKA Sofia - FC Thun",
-        "league": "UEFA Europa Conference League",
-        "pick": "KG Var",
-        "odds": 1.36,
-        "score": "4-1",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "KG Var: Gol atamama (kısır hücum) oranı %60 ve düşük gol üretimi",
-        "won": true
-      },
-      {
-        "match": "Gent - Brann",
-        "league": "UEFA Europa Conference League",
-        "pick": "3.5 Alt",
-        "odds": 1.43,
-        "score": "2-0",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "3.5 Alt: Model–Piyasa sapması %14 (> %10 kilidi)",
-        "won": true
-      },
-      {
-        "match": "Inter Club d'Escaldes - Aarhus",
-        "league": "UEFA Europa Conference League",
-        "pick": "3.5 Alt",
-        "odds": 1.43,
-        "score": "0-0",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "3.5 Alt: Toplam gol beklentisi yüksek (xG 2.59)",
-        "won": true
-      },
-      {
-        "match": "FK Jablonec - FC Iberia 1999",
-        "league": "UEFA Europa Conference League",
-        "pick": "3.5 Alt",
-        "odds": 1.35,
-        "score": "1-0",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "3.5 Alt: Model–Piyasa sapması %19 (> %10 kilidi)",
-        "won": true
-      },
-      {
-        "match": "Kauno Žalgiris - SC Freiburg",
-        "league": "UEFA Europa Conference League",
-        "pick": "2.5 Üst",
-        "odds": 1.55,
-        "score": "0-3",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "2.5 Üst: Son 5 maç toplam gol üretimi düşük (2.40 < 2.65)",
-        "won": true
-      },
-      {
-        "match": "FC Lugano - St. Truiden",
-        "league": "UEFA Europa Conference League",
-        "pick": "3.5 Alt",
-        "odds": 1.43,
-        "score": "2-0",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "3.5 Alt: Son 5 maç gol temposu patlama sınırının üstünde (> 3.35)",
-        "won": true
-      },
-      {
-        "match": "FC Midtjylland - HNK Hajduk Split",
-        "league": "UEFA Europa Conference League",
-        "pick": "2.5 Üst",
-        "odds": 1.46,
-        "score": "0-0",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "2.5 Üst: Son 5 maç toplam gol üretimi düşük (2.20 < 2.65)",
-        "won": false
-      },
-      {
-        "match": "Monaco - Lincoln Red Imps FC",
-        "league": "UEFA Europa Conference League",
-        "pick": "2.5 Üst",
-        "odds": 1.33,
-        "score": "6-0",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "2.5 Üst: Yasal ön bültende oranı bulunamadı",
-        "won": true
-      },
-      {
-        "match": "FC Nordsjaelland - KuPS",
-        "league": "UEFA Europa Conference League",
-        "pick": "MS 1",
-        "odds": 1.18,
-        "score": "5-1",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "Canlı İddaa/piyasa oranı eşleşmedi",
-        "won": true
-      },
-      {
-        "match": "Pafos - Heart Of Midlothian",
-        "league": "UEFA Europa Conference League",
-        "pick": "KG Var",
-        "odds": 1.35,
-        "score": "0-2",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "KG Var: Ev sahibi son 5 maç gol üretimi düşük (0.80 < 0.90)",
-        "won": false
-      },
-      {
-        "match": "Panathinaikos - Brighton",
-        "league": "UEFA Europa Conference League",
-        "pick": "3.5 Alt",
-        "odds": 1.32,
-        "score": "1-1",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "3.5 Alt: Son 5 maç gol temposu patlama sınırının üstünde (> 3.35)",
-        "won": true
-      },
-      {
-        "match": "Twente - Kairat Almaty",
-        "league": "UEFA Europa Conference League",
-        "pick": "3.5 Alt",
-        "odds": 1.52,
-        "score": "1-0",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "3.5 Alt: Toplam gol beklentisi yüksek (xG 2.75)",
-        "won": true
-      },
-      {
-        "match": "Universitatea Craiova - FC Copenhagen",
-        "league": "UEFA Europa Conference League",
-        "pick": "3.5 Alt",
-        "odds": 1.21,
-        "score": "0-3",
-        "coupon": "radar",
-        "is_official": false,
-        "filter_reason": "Canlı İddaa/piyasa oranı eşleşmedi",
-        "won": true
-      }
-    ]
-  },
-  {
     "date": "2026-12-18",
     "mode": "dual_safe",
     "safe_won": 3,
@@ -3633,6 +3411,204 @@
         "is_official": false,
         "filter_reason": "KG Var: Gol atamama (kısır hücum) oranı %38 ve düşük gol üretimi",
         "won": true
+      }
+    ]
+  },
+  {
+    "date": "2027-01-01",
+    "mode": "dual_safe",
+    "safe_won": 2,
+    "safe_total": 3,
+    "value_won": 0,
+    "value_total": 0,
+    "btts_won": 0,
+    "btts_total": 0,
+    "radar_won": 8,
+    "radar_total": 14,
+    "matches": [
+      {
+        "match": "Wycombe - Leicester",
+        "league": "League One (England)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.43,
+        "score": "0-2",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": false
+      },
+      {
+        "match": "Newport County - Barnet",
+        "league": "League Two (England)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.33,
+        "score": "2-0",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "Leeds - Everton",
+        "league": "Premier League (England)",
+        "pick": "MS 1",
+        "odds": 1.64,
+        "score": "3-1",
+        "coupon": "safe1",
+        "is_official": true,
+        "won": true
+      },
+      {
+        "match": "NEOM - Al-Ahli Jeddah",
+        "league": "Pro League (Saudi-Arabia)",
+        "pick": "2.5 Üst",
+        "odds": 1.5,
+        "score": "2-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Üst: Model ihtimali %56 (< %60 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Accrington ST - Shrewsbury",
+        "league": "League Two (England)",
+        "pick": "MS 1",
+        "odds": 1.82,
+        "score": "1-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "MS 1: Model galibiyet ihtimali %49 (< %56 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Birmingham - Portsmouth",
+        "league": "Championship (England)",
+        "pick": "MS 1",
+        "odds": 1.58,
+        "score": "2-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "MS 1: Model galibiyet ihtimali %49 (< %56 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Barnsley - Notts County",
+        "league": "League One (England)",
+        "pick": "2.5 Üst",
+        "odds": 1.49,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Takımlardan biri son 5 maçta çok az gol yiyor (< 0.75)",
+        "won": true
+      },
+      {
+        "match": "Crewe - Oldham",
+        "league": "League Two (England)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.2,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1X Çifte Şans oranı @1.20 (< 1.26 taban)",
+        "won": false
+      },
+      {
+        "match": "Derby - Blackburn",
+        "league": "Championship (England)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.26,
+        "score": "1-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1X: Evinde kaybetmeme oranı %58 (< %68 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Middlesbrough - Preston",
+        "league": "Championship (England)",
+        "pick": "MS 1 & 2.5 Üst",
+        "odds": 1.58,
+        "score": "7-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Üst: Model ihtimali %57 (< %60 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Norwich - Lincoln",
+        "league": "Championship (England)",
+        "pick": "MS 1",
+        "odds": 1.49,
+        "score": "3-0",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "MS 1: Model galibiyet ihtimali %49 (< %56 eşiği)",
+        "won": true
+      },
+      {
+        "match": "Reading - Milton Keynes Dons",
+        "league": "League One (England)",
+        "pick": "MS 1",
+        "odds": 1.72,
+        "score": "0-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "Resmi kupon sıralamasının dışında kaldı",
+        "won": false
+      },
+      {
+        "match": "Watford - QPR",
+        "league": "Championship (England)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.42,
+        "score": "0-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1X: Evinde kaybetmeme oranı %67 (< %68 eşiği)",
+        "won": false
+      },
+      {
+        "match": "Walsall - Cheltenham",
+        "league": "League Two (England)",
+        "pick": "3.5 Alt",
+        "odds": 1.37,
+        "score": "3-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "MS 1: Model galibiyet ihtimali %49 (< %56 eşiği)",
+        "won": false
+      },
+      {
+        "match": "Wrexham - Bolton",
+        "league": "Championship (England)",
+        "pick": "KG Var",
+        "odds": 1.66,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "KG Var: Model ihtimali %54 (< %55 eşiği)",
+        "won": true
+      },
+      {
+        "match": "York - Salford City",
+        "league": "League Two (England)",
+        "pick": "1X Çifte Şans",
+        "odds": 1.24,
+        "score": "1-2",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "1X Çifte Şans oranı @1.24 (< 1.26 taban)",
+        "won": false
+      },
+      {
+        "match": "Al-Nassr - Al-Hilal Saudi FC",
+        "league": "Pro League (Saudi-Arabia)",
+        "pick": "2.5 Üst",
+        "odds": 1.27,
+        "score": "0-1",
+        "coupon": "radar",
+        "is_official": false,
+        "filter_reason": "2.5 Üst: Model ihtimali %60 (< %60 eşiği)",
+        "won": false
       }
     ]
   }
